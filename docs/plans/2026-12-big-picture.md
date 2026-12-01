@@ -124,8 +124,8 @@ What option A needs:
   `build_parser()` function, separate from `main()` (part of step 4). A breaking change there
   means bumping clipvault's pin in the same sitting.
 - **Bumping the pin:** `uv lock --upgrade-package shubhs-toolbox` in clipvault, done on
-  purpose and through a PR, so CI runs clipvault's tests against the new toolbox. Dependabot
-  can open those PRs monthly, as it does for toolbox's own lock file.
+  purpose and through a PR, with clipvault's tests run locally against the new toolbox. No
+  Dependabot (decided: lean workflows).
 - **Stays in toolbox:** HandBrake presets and `_common/encoders.py`. Toolbox's
   "no dependencies, no build step" rule is untouched; clipvault's FastAPI/React stack doesn't
   leak back.
@@ -246,6 +246,21 @@ exactly what vidlib's paste box takes. With vidlib on the network, it could get 
 "send to vidlib" button.
 
 The Create-Digital-Solutions org (work repos) is out of scope unless the owner says otherwise.
+
+## Workflows and process *(decided 2026-12-01)*
+
+Lean, since these are personal repos:
+
+- **Process:** still a branch and a PR for every change (history, and a diff to review), but it
+  merges as soon as the review is clean and the checks pass **locally**. Nobody waits for CI;
+  CI on `main` is the safety net, and a red `main` is fixed forward straight away.
+- **toolbox CI:** a PR runs ruff + pyright and pytest on Windows × 3.14; `main` runs pytest on
+  Ubuntu (HandBrake) and Windows × 3.11 and 3.14. No macOS runner: development happens on a Mac,
+  so the local checks cover it. No Dependabot.
+- **clipvault CI:** one macOS job; the release workflow (step 3); Playwright and the
+  stale-schema check run locally.
+- **json-merge:** its `semantic-release.yml` is deleted.
+- `firefox-extensions/release.yml` stays: it's how the extensions are signed and updated.
 
 ## Proposed order
 
@@ -421,11 +436,11 @@ itself stays a pure rename. The vidlib → clipvault rename is the only migratio
   `shubhs-toolbox` (git, pinned by `uv.lock`) and `rich`; `[tool.uv.sources]` points at
   `../toolbox` for local editing *(how to keep that out of the committed lock: settled when
   building it)*. ruff and pyright configured as in toolbox.
-- CI *(decided)*: ruff + pyright, and pytest on macOS and Linux (Linux installs HandBrakeCLI
-  for the encode tests). No Windows: clipvault only runs on the Mac. Its Windows-only code
-  (`msvcrt` locking, `WSAEADDRINUSE`, `taskkill`, …) stays in the move untouched and is removed
-  in a later cleanup, not as part of step 1. Dependabot for Actions and the lock file, which
-  also bumps the toolbox pin.
+- CI *(decided, lean)*: one job on macOS (where it runs): ruff, pyright, pytest. No Windows or
+  Linux runners and no Dependabot. Changes merge on local checks; CI on `main` is the safety
+  net. HandBrakeCLI comes from Homebrew in that job if the encode tests need it. Its
+  Windows-only code (`msvcrt` locking, `WSAEADDRINUSE`, `taskkill`, …) stays in the move
+  untouched and is removed in a later cleanup, not as part of step 1.
 - `uv tool install --managed-python -e .` installs `clipvault`; toolbox's commands aren't
   exposed by it (uv only links the main package's entry points), so the two installs don't
   clash.
@@ -579,8 +594,9 @@ src/clipvault/data/web/    # today's page while it exists; the built app lands i
   `EventSource` and writes each SSE update into the Query cache, so a download row re-renders
   alone (the same "update in place, never rebuild" rule the current page follows, because a
   button replaced mid-click gets no click).
-- **Typed API:** `npm run api` regenerates `schema.d.ts` from the running backend; CI fails if
-  the committed file is stale, so a backend change can't silently break the page.
+- **Typed API:** `npm run api` regenerates `schema.d.ts` from the backend, and `npm run check`
+  (run locally before merging) fails if the committed file is stale, so a backend change can't
+  silently break the page.
 - **Phone-first layout:** the page will be used from a phone over Tailscale, so every screen is
   designed for a narrow screen first. The filmstrip's hover becomes tap-and-drag on touch.
 - **Dark mode** follows the device, with a toggle.
@@ -639,15 +655,17 @@ show. `npm run dev` runs Vite with a proxy to a local clipvault on that library.
 
 - **Vitest** + Testing Library for components with logic (the naming form's role handling,
   the filters).
-- **Playwright** end to end against a real clipvault on the dev library, in CI on Linux: log
-  in, add a download (fake `yt-dlp`, as the current web tests do), rename, decide a Review item.
+- **Playwright** end to end against a real clipvault on the dev library, run **locally**, not in
+  CI: log in, add a download (fake `yt-dlp`, as the current web tests do), rename, decide a
+  Review item.
 - Backend API tests stay in pytest.
 
 ### Done when
 
 - All three tabs work in the new app on a phone and on the Mac, against the real library.
 - `/` serves the new app; the old `data/web/` is gone.
-- CI: typecheck, lint, Vitest, Playwright, and the stale-schema check all pass.
+- Locally: typecheck, lint, Vitest, Playwright and the stale-schema check pass. CI runs the
+  fast ones (typecheck, lint, Vitest, pytest) on macOS.
 
 ## Open questions (for the owner)
 

@@ -22,15 +22,14 @@ for cmd in $(uv run python -c "import tomllib;print(*tomllib.load(open('pyprojec
 
 ## CI
 
-`.github/workflows/ci.yml`, on every push to `main` and every PR: ruff + pyright once; pytest
-on Linux, macOS and Windows × Python 3.11 (the `requires-python` floor) and 3.14 (what
-`uv tool install --managed-python` picks). Only Linux installs HandBrakeCLI, so the encode/sort
-integration tests run there and skip elsewhere. Never merge on red; never skip or disable a
-test to get green.
+`.github/workflows/ci.yml`: ruff + pyright, and pytest on Windows × Python 3.14 for a PR; on
+`main`, pytest on Ubuntu and Windows × 3.11 (the `requires-python` floor) and 3.14 (what
+`uv tool install --managed-python` picks). Only Ubuntu installs HandBrakeCLI, so the encode/sort
+integration tests run there and skip elsewhere. Never skip or disable a test to get green.
 
 - `requires-python` is the oldest Python still in support (3.11, EOL October 2027); uv installs
   its own newer Python, so raising the floor costs users nothing.
-- Dependabot opens one grouped PR a month each for GitHub Actions and `uv.lock`, checked by CI.
+- No Dependabot: bump `uv.lock` (`uv lock --upgrade`) and the Actions versions by hand when wanted.
 - ruff is a linter only. ⚠️ No `ruff format`: it would explode the paired argument layout
   (`"-o", template,` on one line) that keeps subprocess command lists readable. The rule set
   is correctness-focused (`E W F B I UP PLE`); add no complexity/style families without a reason.
@@ -106,9 +105,10 @@ Standing permission from the repo owner, no need to ask each time:
 - Finished change → commit on a feature branch (never on `main`), push, open a PR.
 - Review the PR's diff yourself: correctness, these docs' conventions, docstring/`--help`
   accuracy, the smoke test. Push fixes to the same branch.
-- Merge once the review is clean. Don't merge with an unresolved problem, or with something
-  unverified that matters for safety (a change that could delete or overwrite user files):
-  report it and leave the PR open.
+- Merge as soon as the review is clean and ruff, pyright and pytest pass **locally**; don't wait
+  for CI. CI on `main` is the safety net: if it goes red, fix forward with a new PR straight away.
+- Don't merge with an unresolved problem, or with something unverified that matters for safety
+  (a change that could delete or overwrite user files): report it and leave the PR open.
 
 ## Writing these docs (this file and `.agents/skills/toolbox/`)
 
