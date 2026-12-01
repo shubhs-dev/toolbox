@@ -128,8 +128,9 @@ What option A needs:
 - **Stays in toolbox:** HandBrake presets and `_common/encoders.py`. Toolbox's
   "no dependencies, no build step" rule is untouched; clipvault's FastAPI/React stack doesn't
   leak back.
-- **Moves to clipvault:** code only vidlib uses (e.g. `_common/pathsafe.py`, if nothing else
-  imports it). Checked during step 1.
+- **Nothing in `_common` moves.** Checked 2026-12-01: every module vidlib uses has at least one
+  other user (`pathsafe` → jellyname, kavitaname; `handbrake` → compressvid; `encoders` →
+  concatvid, downscalevid; …).
 - The "no dependencies, no build step" rule stays in toolbox and is lifted in the new app.
 
 ### 3. The toolbox web UI: a section of the same app
@@ -258,7 +259,7 @@ Change one thing at a time; the app keeps working after each step.
 5. Toolbox cleanup once vidlib has moved out: a slimmer `_common`, and `toolbox <name>` with
    examples.
 
-## Step 0 in detail *(draft, under review)*
+## Step 0 in detail *(agreed 2026-12-01; username still open)*
 
 Two independent parts, each its own PR or set of actions. Neither changes any code.
 
@@ -335,6 +336,100 @@ Checked 2026-12-01:
 Order: archive first, since it's reversible; rename and merge next; deletes last, each one
 confirmed by the owner at the time. Deleting a repo can't be undone.
 
+## Step 1 in detail *(agreed 2026-12-01)*
+
+Goal: clipvault runs from its own repo with **the same behaviour** as vidlib today: same page,
+same CLI flags, same database (renamed), tests green. No FastAPI, no React and no login yet;
+those are steps 2–3. Step 0a lands first, so the docs move as `reference/vidlib/`.
+
+### What moves (surveyed at `eb3c4ea`)
+
+|From toolbox|To clipvault|
+|---|---|
+|`src/toolboxcli/vidlib/` (14 modules, 7.4k lines of Python + 2.5k of HTML/CSS/JS)|`src/clipvault/`: a top-level package, so imports become `clipvault.db`, `clipvault.naming`, …|
+|`src/toolboxcli/vidlib/data/web/`|`src/clipvault/data/web/` (package data)|
+|`tests/test_vidlib_*.py` (12 files)|`tests/test_*.py`|
+|vidlib's part of `tests/test_integration.py` (the `vidlib` and "web page" sections)|`tests/test_integration.py`|
+|`conftest.py` helpers they use (`run_cli`, `make_video`, `clip`, `sandbox_env`, `needs`, `load_fixture`)|Copied: both repos' integration tests need them|
+|`tests/fixtures/vidlib_titles.json`, `vidlib_parts.json`|`tests/fixtures/`|
+|`.agents/skills/toolbox/reference/vidlib/` (from 0a)|`.agents/skills/clipvault/` (+ `.claude` link) and clipvault's `AGENTS.md`|
+|README's vidlib section (~285 lines)|clipvault's `README.md`|
+|pyright `strict` for `vidlib/naming.py`, `vidlib/parts.py`, `vidlib/core.py`|clipvault's `pyproject.toml`, same rules|
+
+**Git history comes along:** `git filter-repo` on a fresh clone of toolbox, keeping only the paths
+above (including the old `optimiselib/` and `videodownload/` paths, 61 commits), then renaming
+the paths. So `git log`/`blame` in clipvault go back to the beginning. *(Decided.)*
+
+### The rename (vidlib → clipvault)
+
+|What|Old|New|
+|---|---|---|
+|Command|`vidlib`|`clipvault`|
+|Env vars|`VIDLIB_GPU`, `VIDLIB_LIBRARY`|`CLIPVAULT_GPU`, `CLIPVAULT_LIBRARY` (old names still read, with a warning)|
+|Database|`.vidlib.db` (+ `-wal`/`-shm`)|`.clipvault.db`, renamed on open as `.optimiselib.db` was|
+|Lock|`.vidlib.lock`|`.clipvault.lock`; see ⚠️ below|
+|Cache|`.vidlib-cache/`|`.clipvault-cache/`, renamed on open|
+|Ignore marker|`.vidlib-ignore`|either name is honoured; new ones written as `.clipvault-ignore`|
+|Partial copy|`.name.vidlib-partial`|`.name.clipvault-partial`; leftovers with the old suffix are cleaned up the same way|
+|Page title, log lines, `--help`|vidlib|clipvault|
+
+⚠️ **The lock is the trap.** An old `vidlib` holds `.vidlib.lock`; a new `clipvault` holding only
+`.clipvault.lock` wouldn't see it, and two pipelines would encode and move the same files.
+clipvault takes **both** locks while any old-named file is still around, and refuses if either
+is held. Dropped in a later cleanup.
+
+**Legacy imports:** the `.optimiselib.json` log, `.optimiselib.db` rename and
+`.video-download-queue.json` import exist for libraries that were never opened since.
+**Dropped** *(decided)*: the owner's one library was migrated long ago. Their code and tests are
+removed in clipvault's first version, as a separate commit after the plain move so the move
+itself stays a pure rename. The vidlib → clipvault rename is the only migration carried.
+
+### What changes in toolbox (one PR, merged after clipvault works)
+
+- Remove `src/toolboxcli/vidlib/`, its tests and fixtures, its README section, the
+  `[project.scripts]` entry, `SCRIPTS` in `toolbox/cli.py`, the package-data line and the
+  pyright strict entries. `tests/test_project.py` checks they agree.
+- The README gets one line pointing to clipvault.
+- Docstrings that mention vidlib (`addsub`, `prunelib`, `_common/handbrake.py`) say clipvault.
+- Toolbox's `_common`, `concatvid` and HandBrake presets stay put; clipvault depends on them.
+
+### The clipvault repo
+
+- `shubhs-dev/clipvault` *(or the new username; see question 11)*, public like toolbox, MIT.
+- `pyproject.toml`: `name = "clipvault"`, `requires-python = ">=3.11"`, dependencies
+  `shubhs-toolbox` (git, pinned by `uv.lock`) and `rich`; `[tool.uv.sources]` points at
+  `../toolbox` for local editing *(how to keep that out of the committed lock: settled when
+  building it)*. ruff and pyright configured as in toolbox.
+- CI *(decided)*: ruff + pyright, and pytest on macOS and Linux (Linux installs HandBrakeCLI
+  for the encode tests). No Windows: clipvault only runs on the Mac. Its Windows-only code
+  (`msvcrt` locking, `WSAEADDRINUSE`, `taskkill`, …) stays in the move untouched and is removed
+  in a later cleanup, not as part of step 1. Dependabot for Actions and the lock file, which
+  also bumps the toolbox pin.
+- `uv tool install --managed-python -e .` installs `clipvault`; toolbox's commands aren't
+  exposed by it (uv only links the main package's entry points), so the two installs don't
+  clash.
+
+### Cutover on the Mac
+
+1. Merge clipvault's first version; CI green.
+2. Stop the running `vidlib` (Ctrl+C; it waits for nothing).
+3. `uv tool install --managed-python -e ~/Developer/personal/clipvault`.
+4. `clipvault <library> -n` (a dry run on an in-memory copy, so nothing is renamed yet): checks
+   the library parses and syncs the same as before.
+5. `clipvault <library>`: renames the files above on open, then runs as vidlib did.
+6. Merge toolbox's removal PR, then `uv tool install --managed-python -e . --reinstall` in
+   toolbox so `vidlib` disappears from `PATH`.
+
+Rollback: until step 6, `vidlib` still exists; renaming `.clipvault.db` back to `.vidlib.db`
+(and the cache folder) restores it. A backup copy of `.vidlib.db` is taken before step 5.
+
+### Done when
+
+- clipvault's test suite is the old vidlib tests, all passing, with only the renames changed.
+- On the Mac: the page, a download, an encode, a rename, Review and a merge all work against
+  the real library after cutover.
+- Toolbox's CI is green without vidlib; `toolbox` lists no `vidlib`.
+
 ## Open questions (for the owner)
 
 Step 0:
@@ -358,6 +453,12 @@ Step 0:
    (`shubhmade`, `shubhbuilder`, …) and names too close to the active `Shubh-Aggarwal` account.
    Keeping `shubhs-dev` is a fine outcome. **Decide before 0b's extension re-release.**
 10. ~~**`inventory.html`**~~ Delete it. **Settled.**
+
+Step 1:
+
+12. ~~**Keep git history?**~~ Yes, via `git filter-repo`. **Settled.**
+13. ~~**Legacy migrations**~~ Dropped. **Settled.**
+14. ~~**CI platforms**~~ macOS + Linux. **Settled.**
 
 Settled:
 
