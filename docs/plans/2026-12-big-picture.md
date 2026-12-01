@@ -185,7 +185,7 @@ vidlib already runs on this same machine, so:
   other apps' libraries (Jellyfin etc.). The app is built around one library root, with no
   library picker. Toolbox tools in the UI may still work on files on any disk.
 
-**Access (decided):** LAN plus Tailscale. Never exposed to the public internet.
+**Access (decided):** through Tailscale only (refined in step 2: no plain-HTTP LAN access). Never exposed to the public internet.
 
 What still changes:
 
@@ -196,12 +196,11 @@ What still changes:
   session cookie (`HttpOnly`, `SameSite=Strict`). No user accounts or roles.
 - **Keep the Origin and JSON-body checks** on top of the login. They still stop other websites
   from sending requests in the logged-in browser.
-- **Bind address and allowed hosts become configuration:** `localhost`, the Mac's `.local`
-  name and LAN IP, and its Tailscale name (`<mac>.<tailnet>.ts.net`) and `100.x` IP.
+- **Allowed hosts become configuration:** `localhost`, `127.0.0.1` and the Mac's Tailscale name
+  (`<mac>.<tailnet>.ts.net`). clipvault binds to `127.0.0.1`; `tailscale serve` forwards to it.
 - **HTTPS through Tailscale:** `tailscale serve` gives the `ts.net` name a real certificate
-  with nothing to manage. On the LAN, plain HTTP is accepted for now, or every device uses
-  the Tailscale name everywhere, which avoids plain HTTP entirely. *(To confirm when step 2
-  is planned in detail.)*
+  with nothing to manage. Every device uses the Tailscale name, at home too, so
+  there's no plain HTTP anywhere *(decided in step 2)*.
 
 ### Repo cleanup proposal (`shubhs-dev`; nothing done yet)
 
@@ -211,6 +210,7 @@ What still changes:
 | Rename | `firefox-extensions` → `browser-extensions` (see below) |
 | Merge in | `hide-shorts` → `browser-extensions` (a browser extension; it becomes another folder there) |
 | New | `clipvault`: the vidlib app |
+| New | `agent-skills`: the owner's cross-repo skills (see 0c) |
 | Delete (empty) | `pdf-reader`, `udemy-terraform-associate-2024`, `cineshrink` |
 | Archive (learning/course work) | `algorithms`, `learning-docker`, `my-journey-with-graphql`, `learning-notes`, `simple-todo-app` (a tech-test task) |
 | Fix or delete | `atshubh`: a profile README, but GitHub only displays one from a repo named exactly after the username (`shubhs-dev`) |
@@ -316,6 +316,26 @@ and the other skills in `.agents/skills/`.
 the root doc, in a reference file or deliberately dropped (listed in the PR description);
 `tests/test_project.py` and CI are green; and a fresh session asked about, say, concatvid's
 length check finds it through the skill.
+
+### 0c. Where skills live *(decided 2026-12-01)*
+
+Split by what the knowledge is about, the way the purchase setup splits repo `AGENTS.md`
+files from its shared skill:
+
+|Kind|Where|Why|
+|---|---|---|
+|A repo's own internals (the toolbox skill, clipvault's skill)|In that repo (`.agents/skills/<name>/` + `.claude` link)|Docs change in the same PR as the code; cloud sessions and Copilot's coding agent only see the checkout|
+|The owner's own cross-repo knowledge: how toolbox and clipvault fit together, personal conventions (trash never delete, PR-first, the docs writing rules), personal workflows (a `clean-slate` for `~/Developer/personal`)|A new personal repo, `agent-skills` (under the final username), symlinked into `~/.agents/skills` and `~/.claude/skills` by an `install.sh` like the purchase one|No single repo owns it; it should apply wherever the owner works, including a workspace opened on `~/Developer/personal`|
+|Third-party skills: the 27 from `mattpocock/skills` (`tdd`, `pr`, `grilling`, `diff-review`, …), today vendored into toolbox and pinned in `skills-lock.json`|The ones the owner keeps, installed **globally** with the same `skills` CLI (`-g`), not copied into any repo. ⚠️ The owner reviews the 27 first; they may be overkill, so this could be a handful or none|Otherwise clipvault and browser-extensions each need another copy|
+
+- The personal repo's `install.sh` copies the purchase one's linking (link each skill folder,
+  skip a name that's already taken by something else, `--uninstall`) but **not** the launchd
+  auto-update: the owner is its only user, so `git pull` is enough.
+- Toolbox drops its 27 vendored skills, their `.claude/skills` links and `skills-lock.json` once
+  the owner has reviewed them and the keepers are installed globally (part of the 0a PR).
+- ⚠️ To check in 0a: whether a session opened on a parent folder (`~/Developer/personal`)
+  loads a repo's own `.claude/skills/`. If not, the personal repo's `install.sh` also links
+  each repo's skill globally, which leaves the skill itself in its repo.
 
 ### 0b. Repo cleanup (GitHub actions, no PR)
 
@@ -430,6 +450,106 @@ Rollback: until step 6, `vidlib` still exists; renaming `.clipvault.db` back to 
   the real library after cutover.
 - Toolbox's CI is green without vidlib; `toolbox` lists no `vidlib`.
 
+## Step 2 in detail *(agreed 2026-12-01)*
+
+Goal: clipvault runs as a background service on the Mac, reachable from the owner's other
+devices behind a login, still serving **today's plain page unchanged**. The React page is step 3.
+
+### Findings (vidlib's server at `0fa9e53`)
+
+- `server.py` (497 lines): stdlib `ThreadingHTTPServer`, about 30 routes under `/api/`, SSE on
+  `/api/events` every `EVENT_INTERVAL` (0.25 s), static page from package data, port 8642 with
+  fallback (`PORT_TRIES`). The pipeline loop owns the main thread; the server runs in threads.
+- Security today: Host must be `127.0.0.1`/`localhost`, a foreign Origin is refused, every
+  write takes a JSON body.
+- ⚠️ `main()` **dies** when the library folder is missing. Under launchd at login the external
+  disk may not be mounted yet, so the service would crash-loop.
+- ⚠️ "Open" and "Reveal" in the Library tab run macOS `open` **on the Mac**. From a phone, the
+  video would start playing on the Mac's screen.
+- The terminal display (`BatchDisplay`, a rich `Live`) assumes a terminal; under launchd
+  stdout is a log file.
+
+### 2a. FastAPI in place of `http.server`
+
+- `server.py` becomes a FastAPI app served by uvicorn, with **the same routes and JSON**, so
+  `app.js` keeps working untouched. New dependencies: `fastapi`, `uvicorn`.
+- Route handlers are plain `def` (FastAPI runs them in a thread pool), so the existing locks
+  (`DownloadManager`, `Library`) keep working as they are; no async rewrite.
+- uvicorn runs in a background thread; the pipeline keeps the main thread, as today.
+- SSE: a `StreamingResponse` with the same throttle.
+- The Host/Origin/JSON checks become middleware, with the allowed hosts from configuration.
+- `tests/test_web.py` switches to FastAPI's `TestClient` where it doesn't need a real socket.
+- The OpenAPI schema now exists (`/openapi.json`); step 3 generates the typed client from it.
+
+### 2b. Login (single user)
+
+- `clipvault -P/--set-password` asks for a password twice and stores an **scrypt** hash
+  (`hashlib.scrypt`, stdlib) in the config file.
+- The config and the sessions live in `~/Library/Application Support/clipvault/`, **not on the
+  library disk**: logging in must work while the disk is unplugged, and the library's files
+  shouldn't hold credentials.
+- Logging in sets a random session token in a cookie (`HttpOnly`, `Secure` when served over
+  HTTPS, `SameSite=Strict`, 30 days, renewed on use). Only the token's hash is stored, so the
+  sessions file is useless if copied. A Logout button ends it.
+- Wrong passwords slow down: a growing delay per client after a few failures (in memory).
+- Every route needs a session except the login page, its POST and the page's static files.
+- **Required everywhere, the Mac included** *(decided)*. Behind `tailscale serve` every request
+  arrives from `127.0.0.1`, so "skip the login on localhost" would skip it for the whole
+  tailnet; the `Host` header can't stand in, because the client sets it.
+
+### 2c. Reaching it: Tailscale and the LAN
+
+**Decided: Tailscale only.** (The owner's habit was `http://<mac>.local:<port>` with Jellyfin,
+which isn't installed now; clipvault can trash and rename files, so it gets no plain-HTTP LAN
+exposure. A future Jellyfin may still use `.local` for TVs; that's a separate decision.)
+
+- clipvault binds to `127.0.0.1` only. `tailscale serve --bg 8642` publishes it at
+  `https://<mac>.<tailnet>.ts.net` with a real certificate. Tailscale connects devices directly
+  when they're on the same Wi-Fi, so at home it's still local-speed.
+- Every device that uses it needs the Tailscale app; in return there's no plain HTTP anywhere,
+  no LAN exposure, no macOS firewall prompt, and the cookie can be `Secure`.
+- Allowed hosts: `localhost`, `127.0.0.1`, and the `ts.net` name (configuration).
+- Set-up (once): Tailscale on the M4 and on each phone/laptop that uses clipvault; HTTPS
+  certificates and MagicDNS switched on in the tailnet's admin console; `tailscale serve`
+  configured to persist across reboots. Tailscale isn't installed anywhere yet.
+- Rejected: plain HTTP on the LAN via `.local` (password and session over Wi-Fi unencrypted,
+  the app open to every device at home, a macOS firewall prompt).
+
+### 2d. Running as a service (launchd)
+
+- A **LaunchAgent** (the user's, not a system daemon), because clipvault needs the owner's
+  Trash, the mounted external disks and `caffeinate`:
+  `~/Library/LaunchAgents/<reverse-dns>.clipvault.plist`, `RunAtLoad`, `KeepAlive`, logs to
+  `~/Library/Logs/clipvault/`.
+- `clipvault -L/--launchd install|uninstall|status` writes or removes the plist and runs
+  `launchctl bootstrap`/`bootout`, so nobody hand-edits XML. The library path and options are
+  written into the plist from the command that installs it.
+- **Wait for the disk:** in service mode a missing library folder isn't fatal. clipvault logs
+  "waiting for the library disk", serves the page (with a banner) and starts the pipeline when
+  the disk appears, the same check the poll loop already does each round. Nothing creates the
+  missing folder (the existing rule).
+- **Headless output:** when stdout isn't a terminal, the rich `Live` display is replaced by plain
+  timestamped log lines (one per file started/finished/failed), so the log file is readable.
+- ⚠️ A MacBook sleeps when idle; `caffeinate -i` only holds it awake while there's work. Since
+  Jellyfin already runs as a server on this Mac, its sleep settings presumably already keep it
+  reachable; to confirm on the Mac, not assumed.
+
+### 2e. Open and Reveal from another device *(decided)*
+
+**Hidden** when the page isn't on the Mac itself (the `Host` header is the `ts.net` name rather
+than `localhost`; good enough for hiding a button, since it's behind the login and the server
+also refuses the action for a non-`localhost` Host). Watching stays Jellyfin's job or the Mac's;
+no file streaming is built.
+
+### Done when
+
+- From a phone on the tailnet: log in, paste a download, watch it progress, rename a video,
+  decide a Review item, watch a merge; the page is today's, unchanged.
+- From another website in the logged-in browser, a write request is refused.
+- Reboot the Mac with the disk unplugged: clipvault starts, shows "waiting for the library
+  disk", and picks the library up when the disk is plugged in.
+- The log in `~/Library/Logs/clipvault/` is readable; the web and pipeline tests pass.
+
 ## Open questions (for the owner)
 
 Step 0:
@@ -459,6 +579,12 @@ Step 1:
 12. ~~**Keep git history?**~~ Yes, via `git filter-repo`. **Settled.**
 13. ~~**Legacy migrations**~~ Dropped. **Settled.**
 14. ~~**CI platforms**~~ macOS + Linux. **Settled.**
+
+Step 2:
+
+15. ~~**Login on the Mac itself**~~ Required everywhere (Tailscale makes every request local). **Settled.**
+16. ~~**Reaching it**~~ Tailscale only. **Settled.**
+17. ~~**Open/Reveal remotely**~~ Hidden off the Mac. **Settled.**
 
 Settled:
 
