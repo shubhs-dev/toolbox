@@ -1071,9 +1071,10 @@ installed entry point:
 python -m toolboxcli.finddupes.cli --help
 ```
 
-Shared code (logging, trash, confirmation prompts, progress bars, size formatting, tool
-presence checks, git helpers, secret storage) lives in `src/toolboxcli/_common/` and is reused
-across scripts — see [CLAUDE.md](CLAUDE.md) for the full architecture.
+Shared code (console output, trash, confirmation prompts, progress bars, size formatting,
+ffprobe and HandBrake helpers, encoder selection, tool presence checks) lives in
+`src/toolboxcli/_common/` and is reused across scripts — see [AGENTS.md](AGENTS.md) for the
+architecture and conventions.
 
 ## License
 
