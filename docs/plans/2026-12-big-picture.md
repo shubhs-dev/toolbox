@@ -536,15 +536,19 @@ exposure. A future Jellyfin may still use `.local` for TVs; that's a separate de
 
 ### 2e. Open and Reveal from another device *(decided)*
 
-**Hidden** when the page isn't on the Mac itself (the `Host` header is the `ts.net` name rather
-than `localhost`; good enough for hiding a button, since it's behind the login and the server
-also refuses the action for a non-`localhost` Host). Watching stays Jellyfin's job or the Mac's;
-no file streaming is built.
+Off the Mac (the `Host` header is the `ts.net` name rather than `localhost`; good enough for
+choosing a button, since it's behind the login), **Open becomes Download**: a route that streams
+the file to the viewing device with HTTP `Range` support (FastAPI's `FileResponse`), so a phone
+can play it in the browser and seek. The server also refuses Open for a non-`localhost` Host.
+Like every Library action, Download takes a root-relative path and first checks the database
+knows it (`_known`), so it can't serve a file outside the library. **Reveal in Finder** is
+shown only on the Mac. Whether a given file plays in the browser depends on its codec and
+container (HEVC in MKV mostly won't); Download still saves it.
 
 ### Done when
 
 - From a phone on the tailnet: log in, paste a download, watch it progress, rename a video,
-  decide a Review item, watch a merge; the page is today's, unchanged.
+  decide a Review item, watch a merge, play a library video through Download; the page is today's, unchanged.
 - From another website in the logged-in browser, a write request is refused.
 - Reboot the Mac with the disk unplugged: clipvault starts, shows "waiting for the library
   disk", and picks the library up when the disk is plugged in.
@@ -584,7 +588,7 @@ Step 2:
 
 15. ~~**Login on the Mac itself**~~ Required everywhere (Tailscale makes every request local). **Settled.**
 16. ~~**Reaching it**~~ Tailscale only. **Settled.**
-17. ~~**Open/Reveal remotely**~~ Hidden off the Mac. **Settled.**
+17. ~~**Open/Reveal remotely**~~ Off the Mac, Open becomes Download (streamed, with seeking); Reveal is Mac-only. **Settled.**
 
 Settled:
 
