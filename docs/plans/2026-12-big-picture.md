@@ -3,7 +3,7 @@
 Status: **planning done for steps 0–3; nothing built yet** (2026-12-01). Steps 0–3 are agreed in
 detail below. Steps 4 (tools section) and 5 (toolbox cleanup) are planned once 0–3 are built,
 against the real app. Pending before step 0b: the GitHub username (question 11) and the
-owner's review of the 27 third-party skills (0c).
+owner's review of the 27 third-party skills (0c), done 2026-12-01.
 Sections marked *decided* or *agreed* are agreed with the owner; anything else is a proposal.
 
 ## What the owner wants
@@ -348,8 +348,11 @@ files from its shared skill:
 - The personal repo's `install.sh` copies the purchase one's linking (link each skill folder,
   skip a name that's already taken by something else, `--uninstall`) but **not** the launchd
   auto-update: the owner is its only user, so `git pull` is enough.
-- Toolbox drops its 27 vendored skills, their `.claude/skills` links and `skills-lock.json` once
-  the owner has reviewed them and the keepers are installed globally (part of the 0a PR).
+- **Done 2026-12-01:** the owner kept 8 (`tdd`, `diagnosing-bugs`, `grilling`,
+  `writing-for-agents`, `wizard`, `handoff`, `prototype`, `wait-what`), installed globally with
+  `npx skills add mattpocock/skills -g -a claude-code -a codex -s …`. The other 19 were judged
+  overkill for solo personal repos (issue-tracker flows, routers, duplicates of built-ins, niche).
+  Toolbox no longer vendors any of them, nor `skills-lock.json`.
 - ⚠️ To check in 0a: whether a session opened on a parent folder (`~/Developer/personal`)
   loads a repo's own `.claude/skills/`. If not, the personal repo's `install.sh` also links
   each repo's skill globally, which leaves the skill itself in its repo.
