@@ -89,7 +89,8 @@ the new repo whole as the start of its own skill.
 - Backend: FastAPI or Starlette instead of stdlib `http.server`, for auth middleware,
   SSE/websockets, and an OpenAPI schema that can generate a typed frontend client. The
   pipeline, db and naming code move over mostly unchanged.
-- Frontend (decided): **React + Vite + TypeScript + shadcn/ui** (Radix primitives + Tailwind,
+- Frontend (decided): **React + Vite + TypeScript + shadcn/ui** (Base UI primitives, the CLI's
+  `base-nova` style, chosen 2026-12-01 over Radix; + Tailwind,
   components copied into the repo and owned, not a dependency to upgrade). Alternatives weighed:
   Svelte 5 (leaner, but new to the owner, with a smaller ecosystem), Vue (no clear win),
   htmx (too thin for vidlib's naming/review/filmstrip screens) and today's plain JS (only as
@@ -453,11 +454,22 @@ itself stays a pure rename. The vidlib → clipvault rename is the only migratio
 4. `clipvault <library> -n` (a dry run on an in-memory copy, so nothing is renamed yet): checks
    the library parses and syncs the same as before.
 5. `clipvault <library>`: renames the files above on open, then runs as vidlib did.
-6. Merge toolbox's removal PR, then `uv tool install --managed-python -e . --reinstall` in
-   toolbox so `vidlib` disappears from `PATH`.
+6. **Straight away:** merge toolbox's removal PR, then `uv tool install --managed-python -e .
+   --reinstall` in toolbox so `vidlib` disappears from `PATH`. ⚠️ Don't run any `vidlib` command
+   between steps 5 and 6: an old `vidlib -l`/`-A` would create a fresh empty `.vidlib.db`, sync
+   the library into it, and make clipvault warn on every start (nothing is lost, but the
+   rollback rename would then collide with it).
 
-Rollback: until step 6, `vidlib` still exists; renaming `.clipvault.db` back to `.vidlib.db`
-(and the cache folder) restores it. A backup copy of `.vidlib.db` is taken before step 5.
+Rollback: until step 6, `vidlib` still exists. Stop clipvault cleanly (Ctrl+C) first, then
+rename `.clipvault.db` back to `.vidlib.db` **together with** `.clipvault.db-wal`/`-shm` if they
+exist (renaming only the main file after a crash loses the WAL's commits), and the cache folder.
+The schema is unchanged (v7), so vidlib reads it. A backup copy of `.vidlib.db` is taken before
+step 5.
+
+Reviewed 2026-12-01 (Opus): the files are only renamed by a locked pipeline run (read-only
+commands use the old-named file where it is), sidecars move before the main file, and the
+startup sweep leaves `.vidlib-partial` files written in the last 15 minutes alone
+(clipvault#2).
 
 ### Done when
 
@@ -643,6 +655,34 @@ also makes rollbacks "install the previous release".
   commit>`), not only in the lock. Toolbox gets tags too, so the pin reads as a version.
 - Steps 1 and 2 still install from the checkout (`uv tool install -e`), since the old page needs
   no build. The M4 moves to releases at step 3's switch, or earlier if convenient.
+
+### Frontend conventions *(decided 2026-12-01; go into clipvault's `AGENTS.md`)*
+
+shadcn was misused in an earlier project, so these are rules, not suggestions:
+
+- Latest versions, checked with `npm view` when installing. TypeScript stays on the newest
+  version typescript-eslint supports (6.0 at the time of writing).
+- shadcn only through its CLI (`npx shadcn@latest init`/`add`), style `base-nova` (Base UI). Never
+  the old `shadcn-ui` package, never hand-copied components. `src/components/ui/*` stays as
+  generated; app components compose them. `cn` comes from shadcn's `cn` package via
+  `src/lib/utils.ts`.
+- Theme only through shadcn's CSS variables (`bg-background`, `text-muted-foreground`, …); no
+  hard-coded colours. Dark mode is the `.dark` class (next-themes, following the device).
+- Base UI's `render` prop (`<Button render={<Link to=… />}>`) instead of Radix's `asChild`; no
+  `<a><button>` nesting.
+- Every Dialog/Sheet has a title (visually hidden if needed). Toasts with `sonner`. Forms with
+  shadcn's `Field` + react-hook-form `Controller` + zod (`shadcn add form` doesn't exist in this
+  style).
+- React 19 idioms: function components, no `React.FC`/`defaultProps`/`forwardRef` in app code, no
+  `useEffect` for data fetching (TanStack Query), StrictMode on.
+
+### Step 2 API changes the frontend needs *(found by the scaffold)*
+
+- `GET /api/me` (logged in or not), since an `EventSource` can't see a 401.
+- One identity for videos across routes (today some take `id`, others `path`).
+- Typed response models for today's loose dicts (`Pipeline.current`, `recent`, `settings`),
+  declared error responses (`{error}` with 404/409/500), binary responses for thumbnails/strips.
+- Optional, later: per-row SSE events instead of the full state every 0.25 s.
 
 ### Developing without the real library
 
