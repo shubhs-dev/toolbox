@@ -1,6 +1,6 @@
 """Project-wide checks: every command starts, and the three lists of scripts agree.
 
-CLAUDE.md asks for pyproject.toml's [project.scripts], toolbox's SCRIPTS list and the
+AGENTS.md asks for pyproject.toml's [project.scripts], toolbox's SCRIPTS list and the
 README's scripts table to be kept in sync by hand; this is what catches it when they drift.
 """
 

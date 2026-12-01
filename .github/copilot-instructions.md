@@ -1,3 +1,3 @@
 # Copilot Instructions — Toolbox
 
-This repo's coding-agent guidance lives in [`CLAUDE.md`](../CLAUDE.md) at the repo root — treat it as the source of truth for project overview, script conventions, and per-script patterns. Read that file first.
+This repo's coding-agent guidance lives in [`AGENTS.md`](../AGENTS.md) at the repo root, with per-script detail in the `toolbox` skill (`.agents/skills/toolbox/`). Read `AGENTS.md` first.

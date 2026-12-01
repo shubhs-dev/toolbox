@@ -28,9 +28,6 @@ in Python and installed as a single package with [uv](https://docs.astral.sh/uv/
 | `vidlib` | Video library with a web page: download videos, compress compress new videos to 1080p, tag the resolution and sort by trip |
 | `wallready` | Prepare a folder of images for wallpaper use: JPG, downscaled and centre-cropped to 4K |
 
-`inventory.html` is a standalone, dependency-free HTML dashboard for tracking Death Stranding
-materials — just open it in a browser, no install needed.
-
 ---
 
 ## Installation
@@ -1064,19 +1061,6 @@ or to force a prefix that happens to share its name with a real folder. Images s
 
 ---
 
-### inventory.html
-
-A standalone, single-file HTML dashboard for tracking Death Stranding materials. No server or
-dependencies required — just open it in a browser.
-
-```bash
-open inventory.html        # macOS
-start inventory.html       # Windows
-xdg-open inventory.html    # Linux
-```
-
----
-
 ## Development
 
 The install is editable, so changes under `src/toolboxcli/` take effect immediately without
@@ -1087,9 +1071,10 @@ installed entry point:
 python -m toolboxcli.finddupes.cli --help
 ```
 
-Shared code (logging, trash, confirmation prompts, progress bars, size formatting, tool
-presence checks, git helpers, secret storage) lives in `src/toolboxcli/_common/` and is reused
-across scripts — see [CLAUDE.md](CLAUDE.md) for the full architecture.
+Shared code (console output, trash, confirmation prompts, progress bars, size formatting,
+ffprobe and HandBrake helpers, encoder selection, tool presence checks) lives in
+`src/toolboxcli/_common/` and is reused across scripts — see [AGENTS.md](AGENTS.md) for the
+architecture and conventions.
 
 ## License
 
