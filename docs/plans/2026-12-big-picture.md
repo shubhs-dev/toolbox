@@ -554,6 +554,111 @@ container (HEVC in MKV mostly won't); Download still saves it.
   disk", and picks the library up when the disk is plugged in.
 - The log in `~/Library/Logs/clipvault/` is readable; the web and pipeline tests pass.
 
+## Step 3 in detail *(agreed 2026-12-01)*
+
+Goal: the page is rebuilt in React + Vite + TypeScript + shadcn/ui, one tab at a time, with the
+old page working until the last tab is done. The backend (step 2) doesn't change, apart from
+serving the new page and anything a screen turns out to need.
+
+### Findings (the current page at `ab02cbc`)
+
+- `index.html` 356 lines, `app.css` 384, `app.js` 1,733: about 80 functions, one `fetch`
+  wrapper, one `EventSource` on `/api/events`, hash routing (`#downloads`, `#library`,
+  `#review`).
+- **Downloads** (lines 22–639): the add form (title → segment roles, people/collection
+  autocomplete, pills, bulk paste), the queue (rows updated in place, keyed by id), the
+  pipeline panel (pause/stop/resume, current file, batch).
+- **Library** (640–1417): filters (person, collection, search, sort, tags), the grid with
+  thumbnails and hover filmstrips, the Duplicates view, parts of one video, the merge screen,
+  the one-video dialog (rename, trash, open/download).
+- **Review** (1418–1547): parked files against their library copies; new / old / both.
+
+### Layout in the clipvault repo
+
+```
+frontend/                  # the React app; its own package.json, no Python inside
+  src/api/schema.d.ts      # generated from /openapi.json (openapi-typescript), committed
+  src/api/client.ts        # openapi-fetch + TanStack Query hooks
+  src/components/ui/       # shadcn components, copied in and owned
+  src/routes/              # downloads/, library/, review/, login
+src/clipvault/data/web/    # today's page while it exists; the built app lands in data/app/
+```
+
+- **Routing:** TanStack Router, or React Router (picked when building). URLs become real
+  paths (`/library?person=…`), so a filtered view can be bookmarked.
+- **Server state:** TanStack Query for API calls; one `useEvents()` hook owns the
+  `EventSource` and writes each SSE update into the Query cache, so a download row re-renders
+  alone (the same "update in place, never rebuild" rule the current page follows, because a
+  button replaced mid-click gets no click).
+- **Typed API:** `npm run api` regenerates `schema.d.ts` from the running backend; CI fails if
+  the committed file is stale, so a backend change can't silently break the page.
+- **Phone-first layout:** the page will be used from a phone over Tailscale, so every screen is
+  designed for a narrow screen first. The filmstrip's hover becomes tap-and-drag on touch.
+- **Dark mode** follows the device, with a toggle.
+- **The page still holds no naming logic** (the existing rule): the naming form posts to
+  `/api/name` and renders the answer.
+
+### Migration: all at once *(decided)*
+
+The owner chose one switch over side by side.
+
+1. The new app is built against the dev library (below) while the M4 keeps running the old page
+   at `/`, untouched. Nothing on the server changes until the switch.
+2. Build order for review and sanity, not for shipping: **Review** first (the smallest; proves the
+   stack end to end), then **Library**, then **Downloads** (the naming form is the trickiest
+   screen). Each lands on clipvault's `main` behind no flag, since the server only installs
+   releases (question 19) and no release ships the new app until the switch.
+3. **The switch** is one release: `/` serves the new app, the old `data/web/` and its
+   Playwright smoke test are deleted.
+4. Rollback is installing the previous release, which still has the old page.
+
+### Building and shipping the page
+
+*(Open question 19.)* The page has to be built (Vite) before the server can serve it. Options:
+
+|Option|How the M4 gets the built page|Node on the M4?|
+|---|---|---|
+|**A. Build on install**|`git pull`, `npm ci && npm run build`, restart the service|Yes|
+|**B. CI builds a release (recommended)**|CI builds the page into the wheel on each tagged release; the M4 runs `uv tool install` from the release (a `clipvault -U/--update` command can wrap it), then the service restarts|No|
+|C. Commit the built files|`git pull`, restart|No, but every PR carries minified bundle diffs|
+
+Development happens on whichever Mac; with B, the server Mac only ever installs releases, which
+also makes rollbacks "install the previous release".
+
+**Decided: B, releases from CI.** Details:
+
+- Tags `vX.Y.Z` on clipvault's `main` trigger a release workflow: `npm ci && npm run build`
+  into `src/clipvault/data/app/`, then `uv build`, then a GitHub release with the wheel attached.
+- `clipvault -U/--update [VERSION]` installs the latest (or a given) release's wheel with
+  `uv tool install --managed-python --force <wheel URL>` and restarts the LaunchAgent. No `gh`
+  needed while the repo is public.
+- ⚠️ `uv tool install` from a wheel ignores `uv.lock`, so the toolbox dependency must be pinned
+  **in `pyproject.toml` itself** (`shubhs-toolbox @ git+https://github.com/<user>/toolbox@<tag or
+  commit>`), not only in the lock. Toolbox gets tags too, so the pin reads as a version.
+- Steps 1 and 2 still install from the checkout (`uv tool install -e`), since the old page needs
+  no build. The M4 moves to releases at step 3's switch, or earlier if convenient.
+
+### Developing without the real library
+
+The real library lives on the M4's disk; development may happen on another Mac. A
+`scripts/dev-library` command creates a small fake library (ffmpeg-generated clips with
+realistic names, a few duplicates, parts and a Review item) so every screen has something to
+show. `npm run dev` runs Vite with a proxy to a local clipvault on that library.
+
+### Tests
+
+- **Vitest** + Testing Library for components with logic (the naming form's role handling,
+  the filters).
+- **Playwright** end to end against a real clipvault on the dev library, in CI on Linux: log
+  in, add a download (fake `yt-dlp`, as the current web tests do), rename, decide a Review item.
+- Backend API tests stay in pytest.
+
+### Done when
+
+- All three tabs work in the new app on a phone and on the Mac, against the real library.
+- `/` serves the new app; the old `data/web/` is gone.
+- CI: typecheck, lint, Vitest, Playwright, and the stale-schema check all pass.
+
 ## Open questions (for the owner)
 
 Step 0:
@@ -589,6 +694,11 @@ Step 2:
 15. ~~**Login on the Mac itself**~~ Required everywhere (Tailscale makes every request local). **Settled.**
 16. ~~**Reaching it**~~ Tailscale only. **Settled.**
 17. ~~**Open/Reveal remotely**~~ Off the Mac, Open becomes Download (streamed, with seeking); Reveal is Mac-only. **Settled.**
+
+Step 3:
+
+18. ~~**Migration**~~ All at once, in one release. **Settled.**
+19. ~~**Shipping the built page**~~ Releases from CI; the M4 installs wheels. **Settled.**
 
 Settled:
 
