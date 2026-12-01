@@ -1,9 +1,10 @@
 # Big-picture plan: toolbox, vidlib and repo cleanup
 
-Status: **planning; nothing built yet** (started 2026-12-01). The six open questions are
-settled (2026-12-01). Section 3 (the toolbox UI) is partly decided; the rest is deferred
-until step 4 is planned.
-Sections marked *decided* are agreed with the owner; anything else is still a proposal.
+Status: **planning done for steps 0–3; nothing built yet** (2026-12-01). Steps 0–3 are agreed in
+detail below. Steps 4 (tools section) and 5 (toolbox cleanup) are planned once 0–3 are built,
+against the real app. Pending before step 0b: the GitHub username (question 11) and the
+owner's review of the 27 third-party skills (0c).
+Sections marked *decided* or *agreed* are agreed with the owner; anything else is a proposal.
 
 ## What the owner wants
 
