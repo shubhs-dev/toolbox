@@ -457,25 +457,41 @@ itself stays a pure rename. The vidlib → clipvault rename is the only migratio
   exposed by it (uv only links the main package's entry points), so the two installs don't
   clash.
 
-### Cutover on the Mac
+### Cutover on the Mac *(as built, 2026-12-01: steps 1–3 land together)*
 
-1. Merge clipvault's first version; CI green.
-2. Stop the running `vidlib` (Ctrl+C; it waits for nothing).
-3. `uv tool install --managed-python -e ~/Developer/personal/clipvault`.
-4. `clipvault <library> -n` (a dry run on an in-memory copy, so nothing is renamed yet): checks
-   the library parses and syncs the same as before.
-5. `clipvault <library>`: renames the files above on open, then runs as vidlib did.
-6. **Straight away:** merge toolbox's removal PR, then `uv tool install --managed-python -e .
-   --reinstall` in toolbox so `vidlib` disappears from `PATH`. ⚠️ Don't run any `vidlib` command
-   between steps 5 and 6: an old `vidlib -l`/`-A` would create a fresh empty `.vidlib.db`, sync
-   the library into it, and make clipvault warn on every start (nothing is lost, but the
-   rollback rename would then collide with it).
+The M4 goes straight to the released app (React page, login), so it installs a release wheel,
+not the checkout.
 
-Rollback: until step 6, `vidlib` still exists. Stop clipvault cleanly (Ctrl+C) first, then
+1. Stop the running `vidlib` (Ctrl+C).
+2. Back up the database: copy `.vidlib.db` (and `-wal`/`-shm` if present) out of the library.
+3. Install clipvault (needs git, for the toolbox dependency):
+   `uv tool install --managed-python https://github.com/shubhs-dev/clipvault/releases/download/v0.1.0/clipvault-0.1.0-py3-none-any.whl`
+   (or the newest release).
+4. `clipvault -k`: set the web page's password (the page won't start without one).
+5. `clipvault <library> -n`: a dry run on an in-memory copy; nothing is renamed. Check the library
+   parses and syncs as before.
+6. `clipvault <library>`: renames the old files on open (under the lock), then runs as vidlib
+   did. Open `http://localhost:8642` on the Mac and log in.
+7. **Straight away:** merge toolbox's removal PR (toolbox#71), then
+   `uv tool install --managed-python -e . --reinstall` in toolbox so `vidlib` disappears from
+   `PATH`. ⚠️ Don't run any `vidlib` command between steps 6 and 7: an old `vidlib -l`/`-A`
+   would create a fresh empty `.vidlib.db`, sync the library into it, and make clipvault warn on
+   every start (nothing is lost, but the rollback rename would then collide with it).
+8. Tailscale (once): install it on the M4 and the phone, switch on MagicDNS and HTTPS
+   certificates in the admin console, run `tailscale serve --bg 8642`, and add the Mac's
+   `ts.net` name to clipvault's allowed hosts (`-E NAME`, `CLIPVAULT_HOSTS`, or `"hosts"` in
+   `~/Library/Application Support/clipvault/config.json`). Then from the phone, `/api/me` must
+   say `local: false`; if it says `true`, stop and investigate (Open/Reveal would be allowed
+   remotely).
+
+Later updates: `clipvault -u` (or `-u VERSION` to go back), then Ctrl+C and rerun clipvault in its
+terminal. Flags to know: `-P` is `--port`, `-k` sets the password, `-u` updates, `-V` prints the
+version.
+
+Rollback: until step 7, `vidlib` still exists. Stop clipvault cleanly (Ctrl+C) first, then
 rename `.clipvault.db` back to `.vidlib.db` **together with** `.clipvault.db-wal`/`-shm` if they
 exist (renaming only the main file after a crash loses the WAL's commits), and the cache folder.
-The schema is unchanged (v7), so vidlib reads it. A backup copy of `.vidlib.db` is taken before
-step 5.
+The schema is unchanged (v7), so vidlib reads it. Step 2's backup is the last resort.
 
 Reviewed 2026-12-01 (Opus): the files are only renamed by a locked pipeline run (read-only
 commands use the old-named file where it is), sidecars move before the main file, and the
@@ -647,7 +663,7 @@ The owner chose one switch over side by side.
 |Option|How the M4 gets the built page|Node on the M4?|
 |---|---|---|
 |**A. Build on install**|`git pull`, `npm ci && npm run build`, restart clipvault|Yes|
-|**B. CI builds a release (recommended)**|CI builds the page into the wheel on each tagged release; the M4 runs `uv tool install` from the release (a `clipvault -U/--update` command can wrap it), then clipvault is restarted|No|
+|**B. CI builds a release (recommended)**|CI builds the page into the wheel on each tagged release; the M4 runs `uv tool install` from the release (a `clipvault -u/--update` command can wrap it), then clipvault is restarted|No|
 |C. Commit the built files|`git pull`, restart|No, but every PR carries minified bundle diffs|
 
 Development happens on whichever Mac; with B, the server Mac only ever installs releases, which
@@ -657,7 +673,7 @@ also makes rollbacks "install the previous release".
 
 - Tags `vX.Y.Z` on clipvault's `main` trigger a release workflow: `npm ci && npm run build`
   into `src/clipvault/data/app/`, then `uv build`, then a GitHub release with the wheel attached.
-- `clipvault -U/--update [VERSION]` installs the latest (or a given) release's wheel with
+- `clipvault -u/--update [VERSION]` (`-U` is `--unnamed`) installs the latest (or a given) release's wheel with
   `uv tool install --managed-python --force <wheel URL>`; the owner then restarts clipvault in its
   terminal. No `gh`
   needed while the repo is public.
