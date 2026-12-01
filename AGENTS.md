@@ -12,8 +12,8 @@ The video library app (`vidlib` until December 2026) lives in its own repo,
 it imports is an API: `_common` (`console`, `trash`, `tooling`, `handbrake`, `ffprobe`,
 `progress`, `humanize`, `pathsafe`, `confirm`), `concatvid` (run as `python -m
 toolboxcli.concatvid.cli`, plus `concatvid.core`'s checks) and the HandBrake presets. A breaking
-change to any of them needs clipvault's pin bumped (`uv lock --upgrade-package shubhs-toolbox`
-there) in the same sitting.
+change to any of them needs clipvault's pin bumped in the same sitting: the commit sha in its
+`pyproject.toml` dependency, then `uv lock --upgrade-package shubhs-toolbox` there.
 
 ## Commands
 
