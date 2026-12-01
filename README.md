@@ -28,9 +28,6 @@ in Python and installed as a single package with [uv](https://docs.astral.sh/uv/
 | `vidlib` | Video library with a web page: download videos, compress compress new videos to 1080p, tag the resolution and sort by trip |
 | `wallready` | Prepare a folder of images for wallpaper use: JPG, downscaled and centre-cropped to 4K |
 
-`inventory.html` is a standalone, dependency-free HTML dashboard for tracking Death Stranding
-materials — just open it in a browser, no install needed.
-
 ---
 
 ## Installation
@@ -1061,19 +1058,6 @@ The lone argument is the folder when it names one and the prefix otherwise, so
 `wallready ~/Pictures/walls` still works unchanged — use `-p/--prefix` to pass both at once,
 or to force a prefix that happens to share its name with a real folder. Images set aside into
 `portrait/` or `too-small/` are renamed too; the originals keep their download name.
-
----
-
-### inventory.html
-
-A standalone, single-file HTML dashboard for tracking Death Stranding materials. No server or
-dependencies required — just open it in a browser.
-
-```bash
-open inventory.html        # macOS
-start inventory.html       # Windows
-xdg-open inventory.html    # Linux
-```
 
 ---
 

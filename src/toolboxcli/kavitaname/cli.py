@@ -74,7 +74,7 @@ from toolboxcli.kavitaname.core import (
 JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini", ".localized"}
 
 # Only zip-based containers can be read with the stdlib. .cbr/.rar are RAR and
-# .cb7/.7z are 7z — reading those would mean a new dependency, which CLAUDE.md
+# .cb7/.7z are 7z — reading those would mean a new dependency, which AGENTS.md
 # rules out for exactly this reason (mergemanga dropped 7z for the same logic:
 # CBZ is already a zip).
 ZIP_EXTS = {"cbz", "zip", "cbt", "epub"}
