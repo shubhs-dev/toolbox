@@ -1,7 +1,7 @@
 # Media encoding: HandBrake, ffmpeg encoders, output files
 
-Shared by compressvid, vidlib, downscalevid, concatvid, cutvid and flipvid. vidlib's own
-encoder choice (HandBrake backends, bit depth) is in `vidlib/pipeline.md`.
+Shared by compressvid, clipvault, downscalevid, concatvid, cutvid and flipvid. clipvault's own
+encoder choice (HandBrake backends, bit depth) is in its repo.
 
 ## Output files (`_common/output.py`, `_common/streams.py`)
 
@@ -20,7 +20,7 @@ encoder choice (HandBrake backends, bit depth) is in `vidlib/pipeline.md`.
 `detached_kwargs()` cuts a child off from the terminal: no stdin; POSIX a new session; Windows
 `CREATE_NO_WINDOW`. Piping stdout/stderr is not enough: HandBrake's bundled libdvdread writes
 `libdvdread: Can't open file VIDEO_TS.IFO.` straight to the terminal for every input.
-Used by `handbrake.py`, `ffprobe.py`, prunelib and vidlib.
+Used by `handbrake.py`, `ffprobe.py`, prunelib and clipvault.
 
 ⚠️ A detached child doesn't get the terminal's Ctrl+C: anything that `Popen().wait()`s on one
 must terminate it on `KeyboardInterrupt` itself (`transcode()` does; `subprocess.run` already

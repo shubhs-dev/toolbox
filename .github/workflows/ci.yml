@@ -35,9 +35,9 @@ jobs:
       fail-fast: false
       matrix:
         # A PR runs one job: Windows (the main platform) on the newest Python, what a fresh
-        # `uv tool install --managed-python` picks. main also runs Ubuntu (the only runner
-        # with HandBrakeCLI, so the encode/sort tests run there) and the oldest supported
-        # Python (requires-python). Changes merge on local checks; main's run is the safety net.
+        # `uv tool install --managed-python` picks. main also runs Ubuntu and the oldest
+        # supported Python (requires-python). Changes merge on local checks; main's run is the
+        # safety net.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
         python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.14"]' || '["3.11", "3.14"]') }}
     steps:
@@ -45,21 +45,6 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ matrix.python }}
-
-      # ffmpeg everywhere, for the integration tests' generated videos. HandBrakeCLI only
-      # on Linux, where it's a quick apt install: the encode/sort tests skip elsewhere.
-      # Package mirrors occasionally stall mid-download and hang the step; a timeout turns
-      # that into a quick, re-runnable failure instead of a PR stuck "in progress".
-      - name: Install ffmpeg + HandBrakeCLI (Linux)
-        if: runner.os == 'Linux'
-        timeout-minutes: 10
-        run: |
-          sudo apt-get -o Acquire::Retries=3 update -q
-          sudo apt-get -o Acquire::Retries=3 install -y -q ffmpeg handbrake-cli
-      - name: Install ffmpeg (Windows)
-        if: runner.os == 'Windows'
-        timeout-minutes: 10
-        run: choco install ffmpeg -y --no-progress
 
       - run: uv sync --locked
       - run: uv run pytest
