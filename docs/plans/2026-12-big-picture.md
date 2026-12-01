@@ -376,6 +376,14 @@ Checked 2026-12-01:
 Order: archive first, since it's reversible; rename and merge next; deletes last, each one
 confirmed by the owner at the time. Deleting a repo can't be undone.
 
+**Progress (2026-12-01):** archived `algorithms`, `learning-docker`, `my-journey-with-graphql`,
+`learning-notes`, `simple-todo-app`, `angular-mydatepicker`. Deleted by the owner in the browser
+(no `delete_repo` scope on the CLI token, which would also reach org repos): `cineshrink`,
+`pdf-reader`, `udemy-terraform-associate-2024`, `atshubh`, `vscode-peacock`. json-merge's release
+workflow removed. Waiting on the username: the `browser-extensions` rename and the `hide-shorts`
+merge (merging it into `firefox-extensions` triggers that repo's signing release, and its
+manifest needs the gecko id and the new `update_url` first).
+
 ## Step 1 in detail *(agreed 2026-12-01)*
 
 Goal: clipvault runs from its own repo with **the same behaviour** as vidlib today: same page,
