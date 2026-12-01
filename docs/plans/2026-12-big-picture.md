@@ -1,8 +1,9 @@
 # Big-picture plan: toolbox, vidlib and repo cleanup
 
-Status: **planning, nothing decided or built yet** (started 2026-12-01).
-This is a handoff from a planning session so the next session can pick up the discussion.
-Nothing here is agreed until the open questions at the bottom are answered.
+Status: **planning; nothing built yet** (started 2026-12-01). The six open questions are
+settled (2026-12-01). Section 3 (the toolbox UI) is partly decided; the rest is deferred
+until step 4 is planned.
+Sections marked *decided* are agreed with the owner; anything else is still a proposal.
 
 ## What the owner wants
 
@@ -29,24 +30,106 @@ Nothing here is agreed until the open questions at the bottom are answered.
 
 ### 1. Docs: a project skill in place of most of CLAUDE.md
 
-- Cut CLAUDE.md to about 100 lines: commands, cross-cutting conventions, git workflow and a
-  map of where things are.
-- Add a project skill with one reference file per area (vidlib pipeline, vidlib db, naming
-  parsers, encoders, …), loaded only when relevant.
-- Keep the *why* (the hard-won decisions) and leave out restatements of the code, which go stale.
-- **Next:** read the skill from the other project and copy its structure.
+Model: the `collect-purchase-platform` skill in
+`~/Developer/avios/collect-purchase/agent-skills/` (read 2026-12-01). What we copy from it:
+
+- **A short `SKILL.md` entry point**: frontmatter `name` and a `description` that says *when to
+  load it*, a one-paragraph purpose, a "read on demand" table (file → read it when…), a
+  30-second mental model, and a short **non-negotiables** list.
+- **`reference/` files loaded on demand**, each with its own trigger in that table. Tables
+  over prose for structured facts; ⚠️ marks traps.
+- **A gotchas file** of known landmines, ordered by blast radius, with numbered sections that
+  never get renumbered so other docs can cite `§3`.
+- **Writing rules**: current facts only (no "now", "no longer", "used to"); code wins, so
+  verify claims and recount numbers; keep the *why* and drop restatements of the code.
+- **Root agent doc stays small and points to the skill in one line.**
+  `.github/copilot-instructions.md` stays a one-line pointer to it.
+
+What we don't copy: the shared repo, `install.sh` and the launchd auto-update. Those exist to
+share skills across a team and many repos. Ours is one repo, so the skill lives in the repo
+itself.
+
+Proposed shape for toolbox:
+
+|File|Holds|From today's CLAUDE.md|
+|---|---|---|
+|`CLAUDE.md` (~100 lines)|Commands, CI, types/tests rules, package layout, `_common` map, git workflow, "when modifying scripts", pointer to the skill|Overview, Commands, Types, Tests, Package layout, Git Workflow, When Modifying|
+|`SKILL.md`|Mental model of the package, the reference table, non-negotiables (trash never delete, `_common` reuse, docstring is `--help`, no new deps, flag → env → default)|Shared modules, Dependencies|
+|`reference/media-encoding.md`|HandBrake presets and audio decisions, encoder probing, bit depth|Encoder/HandBrake/audio notes|
+|`reference/concatvid.md`|Normalization plan, explicit maps, length check|concatvid notes|
+|`reference/naming-parsers.md`|jellyname and kavitaname: tokenize-then-classify, Kavita round trip, fixtures|jellyname/kavitaname notes|
+|`reference/small-scripts.md`|prunelib, wallready, cybermod, mergemanga, autosub, downscalevid|Their notes|
+|`reference/vidlib/*.md`|Pipeline, db, naming, downloads, web/server, review/duplicates, parts/merge|The vidlib notes (~60% of CLAUDE.md)|
+|`reference/gotchas.md`|Landmines across the repo, numbered (`AudioBitrate: 0`, concat demuxer exits 0, unplugged disk, `ffmpeg -encoders` lies…)|Pulled out of the sections above|
+
+vidlib's references are kept in their own folder so they can move to the vidlib repo whole when
+it splits out (step 1), and become that repo's skill.
+
+**Location (decided):** `.agents/skills/toolbox/`, with a tracked symlink
+`.claude/skills/toolbox → ../../.agents/skills/toolbox`, the same way the repo's other skills
+(`tdd`, `pr`, `grilling`, …) are set up. Codex and Copilot read `.agents/skills/`; Claude reads
+it through the link.
+
+**Timing (decided):** docs first, before the vidlib split. Every later session, including
+the ones that move vidlib, then loads the slim `CLAUDE.md`, and `reference/vidlib/` moves to
+the new repo whole as the start of its own skill.
 
 ### 2. vidlib as its own app
 
-- New repo. `shubhs-dev/cineshrink` is empty (README + licence only) and could take the name.
+- New repo **`shubhs-dev/clipvault`** (decided). `cineshrink` isn't reused; its fate is in the
+  cleanup table.
+- **Everything is renamed to `clipvault`** (decided): the repo, the command, the Python package
+  and the page title. Files in the library follow: `.vidlib.db` (+ `-wal`/`-shm`) →
+  `.clipvault.db`, `.vidlib.lock`, `.vidlib-cache/`, `.vidlib-ignore`. The rename uses the
+  same one-off rename-on-open path that `.optimiselib.db` → `.vidlib.db` used: rename only
+  when the new name doesn't exist yet, and warn if both do. `.vidlib-ignore` files are read
+  under either name, since they're spread through the library by hand. The rename is part of
+  step 1 (the move), so the moved app ships under its own name from the start.
 - Backend: FastAPI or Starlette instead of stdlib `http.server`, for auth middleware,
   SSE/websockets, and an OpenAPI schema that can generate a typed frontend client. The
   pipeline, db and naming code move over mostly unchanged.
-- Frontend: React + Vite + TypeScript, built into static files that the Python app serves.
-  One process and one container, no Node at runtime. Not Next.js, since server-side rendering
+- Frontend (decided): **React + Vite + TypeScript + shadcn/ui** (Radix primitives + Tailwind,
+  components copied into the repo and owned, not a dependency to upgrade). Alternatives weighed:
+  Svelte 5 (leaner, but new to the owner, with a smaller ecosystem), Vue (no clear win),
+  htmx (too thin for vidlib's naming/review/filmstrip screens) and today's plain JS (only as
+  the step-2 stopgap). Building blocks that fit: shadcn's data table (TanStack Table) for
+  the Library and Downloads lists, its Form (react-hook-form + zod) for the generic tool
+  runner's argparse-generated forms, dialogs for "preview, then confirm", and its dark mode.
+  TanStack Query for API and SSE state, and a typed client generated from FastAPI's OpenAPI
+  schema. Built into static files that the Python app serves.
+  One process, no Node at runtime. Not Next.js, since server-side rendering
   isn't needed with a Python backend.
 - vidlib depends on the toolbox package (it already runs `concatvid` as a module and uses
   `_common/handbrake.py`), so the dependency points from vidlib to toolbox.
+
+#### Sharing code between toolbox and clipvault *(decided: option A)*
+
+What vidlib uses from toolbox today: `_common` (`console`, `trash`, `tooling`, `handbrake`,
+`ffprobe`, `progress`, `humanize`, `pathsafe`, `confirm`) and `concatvid` (run as a module,
+plus `concatvid.core`'s checks for the merge screen). The toolbox section of the app will also
+need every command's argparse parser, to build its forms.
+
+|Option|How|Verdict|
+|---|---|---|
+|**A. clipvault depends on the toolbox package from git**|`shubhs-toolbox` in clipvault's `pyproject.toml`, from a git URL pinned by uv's lock to a commit. Locally, a `[tool.uv.sources]` path entry makes it editable, so a change in `~/Developer/personal/toolbox` is picked up at once.|**Recommended.** One direction, no new repo, no publishing. It also puts every toolbox command in clipvault's environment, which the tools section needs anyway.|
+|B. A third repo, `toolbox-common`, that both depend on|Extract `_common` into its own package.|Not now. A third repo to keep in step, for code only two repos use. Revisit if a third consumer appears.|
+|C. One repo, two packages (uv workspace)|Put clipvault back next to toolbox.|Undoes the "own repo" decision.|
+|D. Copy the files|Vendor `_common` into clipvault.|No: the two copies drift (the HandBrake progress parser, trash fallbacks).|
+
+What option A needs:
+
+- **Toolbox's public surface:** `_common`, each command's `build_parser()` and
+  `concatvid.core` become an API that clipvault relies on. Every command needs a
+  `build_parser()` function, separate from `main()` (part of step 4). A breaking change there
+  means bumping clipvault's pin in the same sitting.
+- **Bumping the pin:** `uv lock --upgrade-package shubhs-toolbox` in clipvault, done on
+  purpose and through a PR, so CI runs clipvault's tests against the new toolbox. Dependabot
+  can open those PRs monthly, as it does for toolbox's own lock file.
+- **Stays in toolbox:** HandBrake presets and `_common/encoders.py`. Toolbox's
+  "no dependencies, no build step" rule is untouched; clipvault's FastAPI/React stack doesn't
+  leak back.
+- **Moves to clipvault:** code only vidlib uses (e.g. `_common/pathsafe.py`, if nothing else
+  imports it). Checked during step 1.
 - The "no dependencies, no build step" rule stays in toolbox and is lifted in the new app.
 
 ### 3. The toolbox web UI: a section of the same app
@@ -56,8 +139,27 @@ Nothing here is agreed until the open questions at the bottom are answered.
   cut, flip, addsub/autosub, jellyname, kavitaname, mergemanga, sortmedia, finddupes, prunelib
   and so on.
 - `cybermod` doesn't belong in a server UI: it modifies a game install on the Windows PC.
-- Interactive prompts (prunelib's review, the y/n confirms) become "preview, then click
-  confirm".
+- **Scope (decided):** every command gets a generic page except `cybermod`. Which ones earn a
+  custom page is decided later, from using the generic pages, not guessed upfront.
+- **Picking files (decided):** the page has its own file browser (the browser's file picker
+  sees the viewer's device, not the Mac). It shows only configured roots: the 3 external disks
+  and `~/Downloads`. Roots are configuration (flag → env var → default). The server resolves
+  every path the page sends (following symlinks) and refuses anything outside a root, so a
+  stolen login can't reach `~/.ssh`. A root whose disk is unplugged shows as unavailable;
+  nothing ever creates a missing root's folders (the same rule as the library disk).
+- **Prompts (decided): preview, then Confirm.** The runner gives a command no stdin. The page
+  runs it with `-n/--dry-run` and shows the output; **Confirm** reruns the same arguments with
+  `-y/--yes`. Every command that changes files gets both flags where it lacks them
+  (`autosub`, `sortmedia`, `cutvid`, `flipvid`, `downscalevid`, `compressvid`, `addsub`, …;
+  checked per command in step 4), which also helps in the terminal. A dry run must print the
+  same plan the real run carries out. ⚠️ Files can change between preview and Confirm; that's
+  accepted, since each command already re-checks what it touches (`-f` overwrite refusals,
+  `atomic_output`).
+- **`prunelib` gets a custom page:** a keep/delete checklist sent as one decision, in place of
+  its typed `1 3 5-7` review.
+- **Deferred to when step 4 is planned:** how jobs run (proposal: heavy tools join clipvault's
+  one-heavy-job queue, light ones run at once, a Jobs list with live output and Cancel) and
+  how `rich` output is shown in the page (proposal: fixed width, ANSI colours rendered).
 - A generic runner can read each script's argparse parser, build a form from it and stream
   the command's output live. That covers every tool cheaply; the most-used tools can get
   custom pages later.
@@ -66,29 +168,78 @@ Nothing here is agreed until the open questions at the bottom are answered.
 
 ### 4. Network access: the biggest change
 
+**The server (decided 2026-12-01):** the owner's M4 MacBook *is* the home server. Jellyfin and
+the other apps already run there, and it has 3 external HDDs, each holding different libraries.
+vidlib already runs on this same machine, so:
+
+- **Encoding stays where it is**, on the Mac with VideoToolbox. There's no second machine.
+- **The Mac-specific behaviour stays valid:** `caffeinate`, VideoToolbox, the "disk can be
+  unplugged" handling and the macOS Trash. Nothing needs porting to Linux.
+- **No Docker.** Docker on macOS runs a Linux VM with no access to the Apple GPU, so
+  VideoToolbox would be lost. The app runs natively as a launchd service (start at login,
+  restart on crash), like any other Mac server app.
+- **SQLite stays.** The library's `.vidlib.db` lives on its external disk, which is local
+  (USB), not a network share.
+- **One library.** vidlib manages a single library on one of the disks; the other disks hold
+  other apps' libraries (Jellyfin etc.). The app is built around one library root, with no
+  library picker. Toolbox tools in the UI may still work on files on any disk.
+
+**Access (decided):** LAN plus Tailscale. Never exposed to the public internet.
+
+What still changes:
+
 - Today the design is "localhost only, no login", and the Host/Origin checks in
   `vidlib/server.py` are the whole security model. That has to be replaced.
-- A real login is required: being on the home network isn't protection.
-- The allowed hosts and bind address become configuration.
-- Mac-specific behaviour needs re-thinking: `caffeinate`, VideoToolbox, the "disk can be
-  unplugged" handling, and where the Trash goes on a headless Linux server.
-- Deploy with Docker, with GPU passthrough if hardware encoding is wanted.
-- SQLite is still fine if the database file lives on the server's own disk, not on a NAS share.
+- **A login is still required**, because being on the home network or the tailnet isn't
+  protection. It's single-user: a password, stored hashed in the app's config, giving a
+  session cookie (`HttpOnly`, `SameSite=Strict`). No user accounts or roles.
+- **Keep the Origin and JSON-body checks** on top of the login. They still stop other websites
+  from sending requests in the logged-in browser.
+- **Bind address and allowed hosts become configuration:** `localhost`, the Mac's `.local`
+  name and LAN IP, and its Tailscale name (`<mac>.<tailnet>.ts.net`) and `100.x` IP.
+- **HTTPS through Tailscale:** `tailscale serve` gives the `ts.net` name a real certificate
+  with nothing to manage. On the LAN, plain HTTP is accepted for now, or every device uses
+  the Tailscale name everywhere, which avoids plain HTTP entirely. *(To confirm when step 2
+  is planned in detail.)*
 
 ### Repo cleanup proposal (`shubhs-dev`; nothing done yet)
 
 | Action | Repos |
 |---|---|
 | Keep | toolbox, firefox-extensions, party-planner, macos-ai-menu, json-merge |
-| Merge in | `hide-shorts` → `firefox-extensions` (a browser extension; it becomes another folder there) |
-| Repurpose | `cineshrink` → the vidlib app |
-| Delete (empty) | `pdf-reader`, `udemy-terraform-associate-2024` |
+| Rename | `firefox-extensions` → `browser-extensions` (see below) |
+| Merge in | `hide-shorts` → `browser-extensions` (a browser extension; it becomes another folder there) |
+| New | `clipvault`: the vidlib app |
+| Delete (empty) | `pdf-reader`, `udemy-terraform-associate-2024`, `cineshrink` |
 | Archive (learning/course work) | `algorithms`, `learning-docker`, `my-journey-with-graphql`, `learning-notes`, `simple-todo-app` (a tech-test task) |
 | Fix or delete | `atshubh`: a profile README, but GitHub only displays one from a repo named exactly after the username (`shubhs-dev`) |
-| Delete unless patched | forks `vscode-peacock`, `angular-mydatepicker` |
-| Move out of toolbox | `inventory.html` (an unrelated static page) |
+| Delete | fork `vscode-peacock` (no own commits) |
+| Archive | fork `angular-mydatepicker` (has the owner's own commits) |
+| Delete from toolbox | `inventory.html` (an unrelated static page; git history keeps it) |
 
-Idea: `firefox-extensions/video-helper` copies a page's URL plus some text from it, which is
+#### `browser-extensions` *(decided)*
+
+`firefox-extensions` is already a multi-extension repo: `epoch-converter/` and
+`video-helper/`, each MV3, released by tag (`<name>-v<version>`) through `release.yml` as a
+signed `.xpi`, with one shared self-hosted `updates.json`. "Monorepo" mostly means renaming it
+and adding shared tooling:
+
+- **Rename it on GitHub to `browser-extensions`.** ⚠️ Every installed extension checks
+  `update_url: https://raw.githubusercontent.com/shubhs-dev/firefox-extensions/main/updates.json`,
+  and `updates.json` links to `…/firefox-extensions/releases/download/…`. GitHub redirects a
+  renamed repo's URLs, but only for as long as no new repo takes the old name. So: rename,
+  release a new version of each extension with the new URLs, and never create a repo called
+  `firefox-extensions` again. Installed copies follow the redirect to that release and then
+  use the new URL. (Only the owner's own browsers have them, so reinstalling is the fallback.)
+- **Shared tooling at the root:** one `package.json` with npm workspaces, one Prettier/ESLint
+  config, `web-ext lint` in CI for every extension. Each extension stays a folder with its own
+  manifest, version and release tag; `hide-shorts` moves in as a third folder with its git
+  history (`git subtree add`).
+- **Firefox first.** The name allows Chrome later: MV3 code mostly runs on both, but Chrome has
+  no self-hosted updates outside enterprise policy, so it would mean the Chrome Web Store or
+  "load unpacked". That's a per-extension decision when one is wanted.
+
+Idea: `browser-extensions/video-helper` copies a page's URL plus some text from it, which is
 exactly what vidlib's paste box takes. With vidlib on the network, it could get a
 "send to vidlib" button.
 
@@ -100,24 +251,126 @@ Change one thing at a time; the app keeps working after each step.
 
 0. Docs restructure and repo cleanup. Cheap and independent.
 1. Move vidlib into its own repo unchanged: same behaviour, tests green.
-2. Make the backend server-ready (FastAPI, a login, Docker) and deploy it on the server with
+2. Make the backend server-ready (FastAPI, a login, a launchd service) and run it on the Mac with
    the *current* plain page.
 3. React frontend, one tab at a time.
 4. Tools section in the app, starting with the generic runner.
 5. Toolbox cleanup once vidlib has moved out: a slimmer `_common`, and `toolbox <name>` with
    examples.
 
+## Step 0 in detail *(draft, under review)*
+
+Two independent parts, each its own PR or set of actions. Neither changes any code.
+
+### 0a. Docs restructure (one PR in toolbox)
+
+**Files:**
+
+|Path|Content|
+|---|---|
+|`AGENTS.md`|The slim root doc, ~100 lines (see below). The real file *(decided)*|
+|`CLAUDE.md`|`@AGENTS.md` only|
+|`.github/copilot-instructions.md`|One-line pointer, retargeted to the root doc|
+|`.agents/skills/toolbox/SKILL.md`|Entry point (see below)|
+|`.agents/skills/toolbox/reference/*.md`|Loaded on demand|
+|`.claude/skills/toolbox`|Tracked symlink → `../../.agents/skills/toolbox`|
+
+**Root doc keeps:** overview (one paragraph), Commands (install, run, lint/type/test, smoke
+test), CI, Types, Tests, Package layout, the `_common` module map (one line each), Git
+Workflow, When Modifying Scripts, the writing rules for the docs themselves, and one line
+pointing at the skill.
+
+**`SKILL.md`:** a `description` that triggers on "changing a toolbox command's behaviour, its
+encoding, naming or file-handling logic"; a 30-second model (one package, `cli.py`/`core.py`
+split, `_common`, external binaries via subprocess); the read-on-demand table; and the
+non-negotiables:
+
+- Trash, never delete (`move_to_trash`); one-input-one-output scripts write through
+  `_common/output.py`.
+- The module docstring *is* `--help`; every flag has a short and long form.
+- No new third-party dependencies; external tools are checked with `require_tool()`.
+- Configurable paths follow flag → env var → default.
+- Package data through `importlib.resources`, never `__file__`.
+- Reuse `_common`; extract into it rather than duplicating across two scripts.
+
+**Reference files, mapped from today's `CLAUDE.md` (line numbers at commit `b5b784e`):**
+
+|File|Today's lines|Content|
+|---|---|---|
+|`reference/media-encoding.md`|154–202 (handbrake, encoders, tooling parts), 224–233, 373–389|Encoder probing, HandBrake presets and their audio decisions, detached children|
+|`reference/concatvid.md`|234–262|Normalization plan, explicit maps, length check, the two modes|
+|`reference/naming-parsers.md`|393–453|kavitaname and jellyname: tokenize-then-classify, the Kavita round trip, fixtures|
+|`reference/small-scripts.md`|213–223, 263–265, 390–392, 639–672|mergemanga, cybermod, downscalevid, autosub, prunelib, wallready|
+|`reference/vidlib/` (several files)|88–108, 266–372, 454–638|Pipeline and encoding choices, db, naming and parts, downloads, web/server/lock, review/library/fingerprints. Split along the module seams; moves to clipvault in step 1|
+|`reference/gotchas.md`|pulled from all of the above|Numbered landmines, ordered by blast radius (`AudioBitrate: 0`; the concat demuxer exits 0 on a bad part; `ffmpeg -encoders` lists encoders that don't work; nothing creates a missing disk's folders; …). Sections are never renumbered|
+
+**Rules while moving text:** current facts only (drop "previously", "the old version",
+"no longer"); verify each claim against the code and recount numbers; keep the *why*, drop
+sentences that only restate code; tables for structured facts; ⚠️ marks traps.
+
+**Out of scope:** `README.md` (user-facing; vidlib's 285-line section leaves with step 1),
+and the other skills in `.agents/skills/`.
+
+**Done when:** the root doc is ≤ ~120 lines; every fact in today's `CLAUDE.md` is either in
+the root doc, in a reference file or deliberately dropped (listed in the PR description);
+`tests/test_project.py` and CI are green; and a fresh session asked about, say, concatvid's
+length check finds it through the skill.
+
+### 0b. Repo cleanup (GitHub actions, no PR)
+
+Checked 2026-12-01:
+
+|Repo|Finding|Action|
+|---|---|---|
+|`cineshrink`, `pdf-reader`, `udemy-terraform-associate-2024`|Empty (≤ 3 KB)|Delete|
+|`vscode-peacock`|Fork, 0 commits ahead of `johnpapa/vscode-peacock`, 212 behind|Delete|
+|`angular-mydatepicker`|Fork with the owner's own commits (2020–21: renamed package and scope, "release v2.0") on `main` and `feat/angular-upgrade`; 4 open issues/PRs|Archive *(decided)*|
+|`atshubh`|GitHub's unedited profile-README template|Delete. *Open question 9* on a `shubhs-dev/shubhs-dev` profile README|
+|`algorithms`, `learning-docker`, `my-journey-with-graphql`, `learning-notes`, `simple-todo-app`|Learning and course work|Archive (read-only; reversible)|
+|`firefox-extensions`|Already multi-extension; installed copies update from its raw URL|Rename to `browser-extensions`, then release each extension with the new `update_url` (see the cleanup section)|
+|`hide-shorts`|MV3, last pushed 2022|`git subtree add` into `browser-extensions/hide-shorts/`, then archive (not delete) the old repo|
+|`json-merge`|20 open PRs, all bots (depfu 15, dependabot 5)|Keep; close the stale bot PRs (outside this plan)|
+|`inventory.html` in toolbox|Unrelated static page|Delete *(decided)*, in the 0a PR: the file, its README section and its mentions in the root doc. Git history keeps it|
+
+Order: archive first, since it's reversible; rename and merge next; deletes last, each one
+confirmed by the owner at the time. Deleting a repo can't be undone.
+
 ## Open questions (for the owner)
 
-1. **The server:** what OS and hardware (GPU or not)? Is it on all the time? Does the video
-   library live on its disks, or stay on the Mac's external drive?
-2. **Encoding:** should it run on the server, or stay on the Mac with the server only serving
-   the library?
-3. **Access:** LAN only, or reachable from outside too (e.g. Tailscale)? This decides how
-   serious the login has to be.
-4. **Frontend:** React specifically (familiar from work), or open to alternatives? The
-   recommendation is React + Vite either way.
-5. **Repos:** is the cleanup table right? Does `cineshrink` become the app's name?
-6. **Docs skill:** which project has the skill to copy?
+Step 0:
+
+7. ~~**Root doc**~~ `AGENTS.md` is the real file; `CLAUDE.md` is `@AGENTS.md`. **Settled.**
+8. ~~**`angular-mydatepicker`**~~ Archive (it carries the owner's own 2021 work). **Settled.**
+9. **Profile README:** waits on the username (question 11). Delete `atshubh` either way; a
+   profile README repo is created under the final name.
+11. **A new GitHub username?** The owner wants one but hasn't found a name. ⚠️ Decide before
+   the steps that write the username into URLs: GitHub redirects old URLs after a rename only
+   until someone else claims the old name. Things that embed `shubhs-dev`:
+   - the extensions' `update_url` and `updates.json` links (already changing in 0b, so the
+     rename should land first and the extensions be re-released once, not twice);
+   - clipvault's git dependency on toolbox (step 1);
+   - git remotes on the Mac and the Windows PC, `README` install instructions and badges;
+   - the package metadata URLs in `pyproject.toml`.
+   If no name is found by 0b, the rename is skipped and its cost is that list, redone later.
+   Brainstormed 2026-12-01, still undecided. Name-based only (the account is used for work too),
+   so easy to read in lowercase URLs. Shortlist (free on 2026-12-01): `shubhanshu-aggarwal`,
+   `shubhanshua`, `shubhanshuaggarwal`, `shubh-a-dev`. Ruled out: "shubh + word" taglines
+   (`shubhmade`, `shubhbuilder`, …) and names too close to the active `Shubh-Aggarwal` account.
+   Keeping `shubhs-dev` is a fine outcome. **Decide before 0b's extension re-release.**
+10. ~~**`inventory.html`**~~ Delete it. **Settled.**
+
+Settled:
+
+1. ~~**The server**~~ The M4 MacBook, with 3 external HDDs. See section 4. **Settled.**
+2. ~~**Encoding**~~ Stays on the Mac, which is the server. **Settled.**
+3. ~~**Access**~~ LAN + Tailscale, with a single-user password login. See section 4.
+   **Settled.**
+4. ~~**Frontend**~~ React + Vite + TS + shadcn/ui. See section 2. **Settled.**
+5. **Repos:** `clipvault` (new repo, command renamed too); `cineshrink` deleted; the rest of
+   the cleanup table confirmed; `firefox-extensions` → `browser-extensions`; clipvault depends
+   on toolbox from git (option A, section 2). **Settled.**
+6. **Docs skill:** ~~which project has the skill to copy?~~ `collect-purchase-platform`;
+   see section 1. ~~(a) where the skill lives~~ `.agents/skills/toolbox/` + `.claude` symlink.
+   ~~(b) timing~~ docs first, before the vidlib split. **Settled.**
 
 When these are answered, turn this file into the agreed plan and start on step 0.
