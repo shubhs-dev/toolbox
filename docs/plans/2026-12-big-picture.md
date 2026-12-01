@@ -177,8 +177,8 @@ vidlib already runs on this same machine, so:
 - **The Mac-specific behaviour stays valid:** `caffeinate`, VideoToolbox, the "disk can be
   unplugged" handling and the macOS Trash. Nothing needs porting to Linux.
 - **No Docker.** Docker on macOS runs a Linux VM with no access to the Apple GPU, so
-  VideoToolbox would be lost. The app runs natively as a launchd service (start at login,
-  restart on crash), like any other Mac server app.
+  VideoToolbox would be lost. The app runs natively, started in a terminal as vidlib is today
+  (no launchd service; decided in step 2).
 - **SQLite stays.** The library's `.vidlib.db` lives on its external disk, which is local
   (USB), not a network share.
 - **One library.** vidlib manages a single library on one of the disks; the other disks hold
@@ -252,7 +252,7 @@ Change one thing at a time; the app keeps working after each step.
 
 0. Docs restructure and repo cleanup. Cheap and independent.
 1. Move vidlib into its own repo unchanged: same behaviour, tests green.
-2. Make the backend server-ready (FastAPI, a login, a launchd service) and run it on the Mac with
+2. Make the backend server-ready (FastAPI, a login, Tailscale) and run it on the Mac with
    the *current* plain page.
 3. React frontend, one tab at a time.
 4. Tools section in the app, starting with the generic runner.
@@ -452,7 +452,7 @@ Rollback: until step 6, `vidlib` still exists; renaming `.clipvault.db` back to 
 
 ## Step 2 in detail *(agreed 2026-12-01)*
 
-Goal: clipvault runs as a background service on the Mac, reachable from the owner's other
+Goal: clipvault runs on the Mac in a terminal, as today, reachable from the owner's other
 devices behind a login, still serving **today's plain page unchanged**. The React page is step 3.
 
 ### Findings (vidlib's server at `0fa9e53`)
@@ -462,12 +462,8 @@ devices behind a login, still serving **today's plain page unchanged**. The Reac
   fallback (`PORT_TRIES`). The pipeline loop owns the main thread; the server runs in threads.
 - Security today: Host must be `127.0.0.1`/`localhost`, a foreign Origin is refused, every
   write takes a JSON body.
-- ⚠️ `main()` **dies** when the library folder is missing. Under launchd at login the external
-  disk may not be mounted yet, so the service would crash-loop.
 - ⚠️ "Open" and "Reveal" in the Library tab run macOS `open` **on the Mac**. From a phone, the
   video would start playing on the Mac's screen.
-- The terminal display (`BatchDisplay`, a rich `Live`) assumes a terminal; under launchd
-  stdout is a log file.
 
 ### 2a. FastAPI in place of `http.server`
 
@@ -515,24 +511,18 @@ exposure. A future Jellyfin may still use `.local` for TVs; that's a separate de
 - Rejected: plain HTTP on the LAN via `.local` (password and session over Wi-Fi unencrypted,
   the app open to every device at home, a macOS firewall prompt).
 
-### 2d. Running as a service (launchd)
+### 2d. Running it: in a terminal, as today *(decided)*
 
-- A **LaunchAgent** (the user's, not a system daemon), because clipvault needs the owner's
-  Trash, the mounted external disks and `caffeinate`:
-  `~/Library/LaunchAgents/<reverse-dns>.clipvault.plist`, `RunAtLoad`, `KeepAlive`, logs to
-  `~/Library/Logs/clipvault/`.
-- `clipvault -L/--launchd install|uninstall|status` writes or removes the plist and runs
-  `launchctl bootstrap`/`bootout`, so nobody hand-edits XML. The library path and options are
-  written into the plist from the command that installs it.
-- **Wait for the disk:** in service mode a missing library folder isn't fatal. clipvault logs
-  "waiting for the library disk", serves the page (with a banner) and starts the pipeline when
-  the disk appears, the same check the poll loop already does each round. Nothing creates the
-  missing folder (the existing rule).
-- **Headless output:** when stdout isn't a terminal, the rich `Live` display is replaced by plain
-  timestamped log lines (one per file started/finished/failed), so the log file is readable.
-- ⚠️ A MacBook sleeps when idle; `caffeinate -i` only holds it awake while there's work. Since
-  Jellyfin already runs as a server on this Mac, its sleep settings presumably already keep it
-  reachable; to confirm on the Mac, not assumed.
+No launchd and no background service: the owner starts `clipvault <library>` in a terminal on
+the M4, as with vidlib. So nothing changes here: the rich `Live` display stays, a missing library
+folder at start-up still exits with an error, and Ctrl+C stops it.
+
+- `tailscale serve --bg` keeps the `ts.net` address up on its own; while clipvault isn't
+  running, that address answers with an error.
+- ⚠️ A MacBook sleeps when idle; `caffeinate -i` only holds it awake while there's work, so the
+  page can become unreachable while clipvault is idle. To check on the M4: its sleep settings
+  (with Jellyfin gone, nothing else is keeping it awake). If that bites, clipvault's
+  `caffeinate` can hold the Mac awake for as long as clipvault runs, not only while it works.
 
 ### 2e. Open and Reveal from another device *(decided)*
 
@@ -550,9 +540,7 @@ container (HEVC in MKV mostly won't); Download still saves it.
 - From a phone on the tailnet: log in, paste a download, watch it progress, rename a video,
   decide a Review item, watch a merge, play a library video through Download; the page is today's, unchanged.
 - From another website in the logged-in browser, a write request is refused.
-- Reboot the Mac with the disk unplugged: clipvault starts, shows "waiting for the library
-  disk", and picks the library up when the disk is plugged in.
-- The log in `~/Library/Logs/clipvault/` is readable; the web and pipeline tests pass.
+- The web and pipeline tests pass.
 
 ## Step 3 in detail *(agreed 2026-12-01)*
 
@@ -618,8 +606,8 @@ The owner chose one switch over side by side.
 
 |Option|How the M4 gets the built page|Node on the M4?|
 |---|---|---|
-|**A. Build on install**|`git pull`, `npm ci && npm run build`, restart the service|Yes|
-|**B. CI builds a release (recommended)**|CI builds the page into the wheel on each tagged release; the M4 runs `uv tool install` from the release (a `clipvault -U/--update` command can wrap it), then the service restarts|No|
+|**A. Build on install**|`git pull`, `npm ci && npm run build`, restart clipvault|Yes|
+|**B. CI builds a release (recommended)**|CI builds the page into the wheel on each tagged release; the M4 runs `uv tool install` from the release (a `clipvault -U/--update` command can wrap it), then clipvault is restarted|No|
 |C. Commit the built files|`git pull`, restart|No, but every PR carries minified bundle diffs|
 
 Development happens on whichever Mac; with B, the server Mac only ever installs releases, which
@@ -630,7 +618,8 @@ also makes rollbacks "install the previous release".
 - Tags `vX.Y.Z` on clipvault's `main` trigger a release workflow: `npm ci && npm run build`
   into `src/clipvault/data/app/`, then `uv build`, then a GitHub release with the wheel attached.
 - `clipvault -U/--update [VERSION]` installs the latest (or a given) release's wheel with
-  `uv tool install --managed-python --force <wheel URL>` and restarts the LaunchAgent. No `gh`
+  `uv tool install --managed-python --force <wheel URL>`; the owner then restarts clipvault in its
+  terminal. No `gh`
   needed while the repo is public.
 - ⚠️ `uv tool install` from a wheel ignores `uv.lock`, so the toolbox dependency must be pinned
   **in `pyproject.toml` itself** (`shubhs-toolbox @ git+https://github.com/<user>/toolbox@<tag or
