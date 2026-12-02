@@ -422,11 +422,11 @@ forced.
 
 ```bash
 downscalevid movie.mkv -r 1440p
-downscalevid movie.mkv -r 1920x1080 movie.1080p.mkv
+downscalevid -r 1920x1080 movie.mkv movie.1080p.mkv
 downscalevid movie.mkv -r 720 -c h265
 downscalevid movie.mkv -r 1440p -g cpu   # force software encoding
 downscalevid movie.mkv -r 1440p -f       # allow upscaling too
-downscalevid movie.mkv -r 720 out.mkv -o # replace an existing out.mkv
+downscalevid -r 720 -o movie.mkv out.mkv # replace an existing out.mkv
 ```
 
 | Flag | Description |
