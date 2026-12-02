@@ -2,7 +2,7 @@
 mergemanga — Merge individual One Piece chapter CBZ files into volume CBZ files.
 
 Reads "Chapter N.cbz" files from <source_dir>, groups them into volumes using
-a built-in volume map (1-113, with official English titles), and writes each
+a built-in volume map (volumes 1-115, with official English titles), and writes each
 volume as a Calibre-compatible CBZ with a generated ComicInfo.xml. CBZ files
 are just zip archives, so this uses the stdlib zipfile module directly — no
 external archiving tool required.

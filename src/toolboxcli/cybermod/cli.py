@@ -7,6 +7,11 @@ Cyberpunk 2077 install directory. Existing files that would be overwritten
 are flagged for confirmation. The original archive is sent to the Recycle
 Bin/Trash after a successful install.
 
+A mod root is recognised up to 2 levels deep inside the extracted archive, by one of
+the folders archive, bin, engine, r6, red4ext, mods or tools. Loose .archive files
+with no such structure go to archive/pc/mod/. Set CYBERMOD_GAME_DIR in your shell
+profile instead of passing -g every time.
+
 Requires:
     7z (7-Zip)
 

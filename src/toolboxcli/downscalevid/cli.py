@@ -15,6 +15,14 @@ Encoding runs on the GPU when a supported one is available — NVIDIA (NVENC), A
 or Apple silicon (VideoToolbox) — and falls back to the CPU encoder otherwise. Override
 with -g/--gpu or the DOWNSCALEVID_GPU env var.
 
+With -g auto the first hardware encoder that works is used (VideoToolbox on macOS,
+else NVENC, then AMF); it is confirmed by encoding a throwaway frame, because the
+ffmpeg build lists encoders whether or not the hardware is present. If the chosen GPU
+then fails on the real input, the encode is retried once on the CPU. Naming a vendor
+(-g nvidia) uses it or fails, with no fallback. Only encoding is offloaded. Hardware
+output is not bit-for-bit equal to libx264 at the same quality: use -g cpu when size
+and quality matter more than time.
+
 Requires:
     ffmpeg, ffprobe
 

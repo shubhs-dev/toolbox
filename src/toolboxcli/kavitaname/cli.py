@@ -23,6 +23,8 @@ always wins, and a keyword (Omake, Extra, Side Story, One-Shot, TPB, ...) only
 counts when the filename carries no volume or chapter number — so
 "v20 c171-180 Omake" stays a chapter. Files that become specials are moved into
 a Specials/ subfolder, which is the layout Kavita's scanner is tuned for.
+A trailing keyword on a numbered file is kept as a descriptor ("One Piece v01 - Omake.cbz")
+so it cannot collide with the real volume archive.
 
 For .cbz/.zip archives, ComicInfo.xml inside the archive is read as a fallback
 and fills in only what the filename left out — Series, Volume, Number, Title,
