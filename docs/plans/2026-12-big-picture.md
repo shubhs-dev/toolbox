@@ -3,7 +3,8 @@
 Status: **steps 0–3 built, reviewed and cut over; the follow-up cleanup is done (2026-12-02).**
 clipvault v0.1.2 (pinned to toolbox v0.2.0) runs on the M4 at `localhost`. **Step 4 (the tools
 section in the web app) is dropped** for now: not worth the effort; revisit one piece at a time if a
-need comes up. Deferred: Tailscale (cutover step 8) and the GitHub username.
+need comes up. Next: "Send to clipvault" in `video-helper` (decided, not built; see
+`browser-extensions`). Deferred: Tailscale (cutover step 8) and the GitHub username.
 Sections marked *decided* or *agreed* are agreed with the owner; anything else is a proposal.
 
 ## Cleanup after the cutover *(done 2026-12-02)*
@@ -253,9 +254,28 @@ and adding shared tooling:
   no self-hosted updates outside enterprise policy, so it would mean the Chrome Web Store or
   "load unpacked". That's a per-extension decision when one is wanted.
 
-Idea: `browser-extensions/video-helper` copies a page's URL plus some text from it, which is
-exactly what vidlib's paste box takes. With vidlib on the network, it could get a
-"send to vidlib" button.
+#### Send to clipvault *(decided 2026-12-02; not built yet)*
+
+`video-helper` copies a page's URL plus a selector's text, which is what clipvault's paste box
+takes. It gets a "Send to clipvault" action:
+
+- **Opens clipvault prefilled; it doesn't queue.** The extension opens clipvault with the URL and
+  page title, the paste box arrives filled, the name suggestion runs, and the owner checks the
+  name and presses Add. No API change: same login cookie, same Origin check, no token. Queuing
+  straight from the extension (a POST with an allow-listed `moz-extension://` origin or an API
+  token) is the later option if the extra click annoys.
+- **Used on the M4 only** for now, so the default address is `http://localhost:8642`; it's a
+  setting in the extension's options, so the Tailscale address later needs no code change.
+- **A setting picks what a toolbar click does**, "send" (default) or "copy"; the other action goes
+  in the icon's right-click menu next to "Set CSS selector for this site…".
+- **Reuses an open clipvault tab:** focus it and load the new URL there, else open a new tab.
+  Needs the `tabs` permission (a one-time prompt on update). If the paste box holds text not yet
+  added, clipvault asks before replacing it.
+- How (to settle while building): pass the values in the URL **fragment**
+  (`#send?url=…&title=…`), so a reused tab changes only its hash: no reload, nothing lost, and the
+  values never reach the server's logs. clipvault reads the fragment on load and on `hashchange`
+  (`useSyncExternalStore`, not an effect), clears it once read, and keeps it through a login.
+- Two PRs: clipvault first (released), then `video-helper` 1.2.0.
 
 The Create-Digital-Solutions org (work repos) is out of scope unless the owner says otherwise.
 
