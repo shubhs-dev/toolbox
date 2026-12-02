@@ -1,9 +1,11 @@
 # Big-picture plan: toolbox, vidlib and repo cleanup
 
-Status: **steps 0–3 built and reviewed (2026-12-02); the cutover on the M4 is the owner's next
-step.** clipvault v0.1.1 is released (React app, login, Tailscale hardening). Still open: the
-GitHub username (blocks the `browser-extensions` rename and the `hide-shorts` merge). Steps 4
-(tools section) and 5 (toolbox cleanup) are planned once clipvault runs on the M4.
+Status: **steps 0–3 built, reviewed and cut over (2026-12-02).** clipvault v0.1.1 runs on the
+M4 against the real library; vidlib is gone from toolbox (toolbox#71). **Tailscale is deferred**
+(the owner doesn't use it yet): until then clipvault is reachable only at `localhost` on the M4,
+and cutover step 8 waits. Still open: the GitHub username (blocks the `browser-extensions`
+rename and the `hide-shorts` merge). Steps 4 (tools section) and 5 (toolbox cleanup) are the
+next to plan.
 Sections marked *decided* or *agreed* are agreed with the owner; anything else is a proposal.
 
 ## What the owner wants
@@ -457,7 +459,7 @@ itself stays a pure rename. The vidlib → clipvault rename is the only migratio
   exposed by it (uv only links the main package's entry points), so the two installs don't
   clash.
 
-### Cutover on the Mac *(as built, 2026-12-01: steps 1–3 land together)*
+### Cutover on the Mac *(done 2026-12-02 through step 7; step 8, Tailscale, deferred)*
 
 The M4 goes straight to the released app (React page, login), so it installs a release wheel,
 not the checkout.
