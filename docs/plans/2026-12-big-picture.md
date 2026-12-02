@@ -3,8 +3,7 @@
 Status: **steps 0–3 built, reviewed and cut over (2026-12-02).** clipvault v0.1.1 runs on the
 M4 against the real library; vidlib is gone from toolbox (toolbox#71). **Tailscale is deferred**
 (the owner doesn't use it yet): until then clipvault is reachable only at `localhost` on the M4,
-and cutover step 8 waits. Still open: the GitHub username (blocks the `browser-extensions`
-rename and the `hide-shorts` merge). Steps 4 (tools section) and 5 (toolbox cleanup) are the
+and cutover step 8 waits. Still open: the GitHub username (deferred; nothing waits on it). Steps 4 (tools section) and 5 (toolbox cleanup) are the
 next to plan.
 Sections marked *decided* or *agreed* are agreed with the owner; anything else is a proposal.
 
@@ -382,9 +381,16 @@ confirmed by the owner at the time. Deleting a repo can't be undone.
 `learning-notes`, `simple-todo-app`, `angular-mydatepicker`. Deleted by the owner in the browser
 (no `delete_repo` scope on the CLI token, which would also reach org repos): `cineshrink`,
 `pdf-reader`, `udemy-terraform-associate-2024`, `atshubh`, `vscode-peacock`. json-merge's release
-workflow removed. Waiting on the username: the `browser-extensions` rename and the `hide-shorts`
-merge (merging it into `firefox-extensions` triggers that repo's signing release, and its
-manifest needs the gecko id and the new `update_url` first).
+workflow removed.
+
+**2026-12-02:** the username stays `shubhs-dev` for now (no name settled; a later rename costs one
+more extension re-release plus a few URLs). `firefox-extensions` renamed `browser-extensions`
+(the old raw `update_url` still answers through GitHub's redirect); `hide-shorts` moved in with its
+history (`git subtree`), given the gecko settings, its placeholder popup dropped, the old repo
+archived; every manifest points at the new `update_url`, and `epoch-converter` 1.0.1 /
+`video-helper` 1.1.1 / `hide-shorts` 1.1.0 are ready to sign (browser-extensions#2, #3).
+⚠️ Signing waits on the owner accepting Mozilla's updated Add-on Distribution Agreement at
+addons.mozilla.org/developers/addon/api/key, then re-running the release workflow.
 
 ## Step 1 in detail *(agreed 2026-12-01)*
 
