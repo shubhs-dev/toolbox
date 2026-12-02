@@ -10,8 +10,11 @@ Requires:
     addsub (on PATH)
 
 Usage:
-    autosub
-    autosub -y
+    autosub [options]
+
+Examples:
+    autosub          # match and confirm each pair
+    autosub -y       # no prompts
 """
 
 from __future__ import annotations

@@ -5,15 +5,7 @@ Requires:
     magick (ImageMagick 7)
 
 Usage:
-    wallready
-    wallready ~/Pictures/walls
-    wallready "arc raiders"        # ...and rename everything arc-raiders-<id>.jpg
-    wallready -p "arc raiders" ~/Pictures/walls
-    wallready -n                   # dry run — show the plan, change nothing
-    wallready -s 1440p             # target 2560x1440 instead of 4K
-    wallready -s 3440x1440         # or any WIDTHxHEIGHT
-    wallready -q 95 -S             # higher JPEG quality, strip metadata
-    wallready -k                   # move originals into originals/ instead of trashing
+    wallready [options] [DIRECTORY|PREFIX]
 
 Every image becomes a JPG at the target size (3840x2160 by default):
 
@@ -42,6 +34,13 @@ EXIF orientation is applied before anything is measured or cropped, transparency
 flattened onto --background (JPEG has no alpha), and CMYK or wide-gamut sources are
 converted to sRGB. Each original goes to the Trash once its wallpaper has been written
 successfully; -k/--keep moves it into originals/ instead. Subfolders aren't scanned.
+
+Examples:
+    wallready ~/Pictures/walls
+    wallready "arc raiders"        # ...and rename everything arc-raiders-<id>.jpg
+    wallready -n                   # dry run: show the plan, change nothing
+    wallready -s 1440p             # target 2560x1440 instead of 4K
+    wallready -q 95 -S             # higher JPEG quality, strip metadata
 """
 
 from __future__ import annotations

@@ -10,9 +10,12 @@ external archiving tool required.
 Output naming: "Eiichiro Oda - One Piece <NN> - <Title>.cbz"
 
 Usage:
-    mergemanga [source_dir] [output_dir]
+    mergemanga [options] [source_dir] [output_dir]
+
+Examples:
+    mergemanga                          # chapters in cwd -> ./Volumes
     mergemanga ./chapters ./Volumes
-    mergemanga --dry-run
+    mergemanga -n                       # preview which volumes would be built
 """
 
 from __future__ import annotations

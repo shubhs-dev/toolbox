@@ -27,7 +27,7 @@ The video library app that used to live here as `vidlib` is now
 | `mergemanga` | Merge individual One Piece chapter CBZ files into volume CBZ files with metadata |
 | `prunelib` | Review the biggest, oldest or least-watched videos in a library and delete the ones you pick |
 | `sortmedia` | Move video files into folders based on the camelCase type tag in each filename |
-| `toolbox` | List all scripts in this repo with a brief description |
+| `toolbox` | List all scripts in this repo with a brief description, or show one command's examples (`toolbox NAME`) |
 | `wallready` | Prepare a folder of images for wallpaper use: JPG, downscaled and centre-cropped to 4K |
 
 ---
@@ -681,10 +681,13 @@ create it.
 
 ### toolbox
 
-List all scripts in this repo with a brief description of each.
+List all scripts in this repo with a brief description of each. With a command name, show
+just that command's description and examples (`NAME --help` has the full option list).
 
 ```bash
 toolbox
+toolbox compressvid     # description + example invocations
+toolbox check-deps
 ```
 
 ---

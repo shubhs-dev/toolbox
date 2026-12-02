@@ -19,11 +19,13 @@ Requires:
     ffmpeg, ffprobe
 
 Usage:
+    downscalevid [options] -r RES <video_file> [output_file]
+
+Examples:
     downscalevid movie.mkv -r 1440p
     downscalevid movie.mkv -r 1920x1080 movie.1080p.mkv
     downscalevid movie.mkv -r 720 -c h265
     downscalevid movie.mkv -r 1440p -g cpu   # force software encoding
-    downscalevid movie.mkv -r 1440p -f       # allow upscaling too
     downscalevid movie.mkv -r 720 out.mkv -o # replace an existing out.mkv
 """
 

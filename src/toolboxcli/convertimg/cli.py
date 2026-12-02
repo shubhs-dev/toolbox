@@ -4,18 +4,18 @@ convertimg — Batch-convert all images in the current folder to a target format
 Requires:
     magick (ImageMagick 7)
 
-Usage:
-    convertimg <format>
-    convertimg webp
-    convertimg -q 90 jpg
-    convertimg -f png jpg          # only convert PNGs to JPG
-    convertimg -f png -f webp jpg  # convert PNGs and WebPs to JPG
-    convertimg -b black -f png jpg # fill transparent areas with black instead of white
-    convertimg -k png
-    convertimg -n avif
-
 When the target format has no transparency support (jpg, bmp), transparent areas are
 flattened onto the --background colour (white by default) instead of turning black.
+
+Usage:
+    convertimg [options] <format>
+
+Examples:
+    convertimg webp
+    convertimg -q 90 jpg
+    convertimg -f png -f webp jpg  # only convert PNGs and WebPs to JPG
+    convertimg -b black -f png jpg # fill transparent areas with black instead of white
+    convertimg -n avif             # preview only
 """
 
 from __future__ import annotations

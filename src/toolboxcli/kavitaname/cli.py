@@ -42,11 +42,13 @@ Chapters absent from the map are named without volume info rather than skipped.
 Cover images (cover.jpg, folder.png, !cover.*) and OS junk files are left alone.
 
 Usage:
-    kavitaname [options] [directory]
+    kavitaname [options] <manga|manhwa|book> [directory]
+
+Examples:
     kavitaname manga
     kavitaname -s "One Piece" -m volumes.json manga
-    kavitaname -n manhwa ~/manga/Solo\\ Leveling
-    kavitaname -r manga ~/manga
+    kavitaname -n manhwa ~/manga/"Solo Leveling"
+    kavitaname -r manga ~/manga           # each subfolder is its own series
 """
 
 from __future__ import annotations
