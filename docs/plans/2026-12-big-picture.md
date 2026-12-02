@@ -1,9 +1,9 @@
 # Big-picture plan: toolbox, vidlib and repo cleanup
 
-Status: **planning done for steps 0–3; nothing built yet** (2026-12-01). Steps 0–3 are agreed in
-detail below. Steps 4 (tools section) and 5 (toolbox cleanup) are planned once 0–3 are built,
-against the real app. Pending before step 0b: the GitHub username (question 11) and the
-owner's review of the 27 third-party skills (0c), done 2026-12-01.
+Status: **steps 0–3 built and reviewed (2026-12-02); the cutover on the M4 is the owner's next
+step.** clipvault v0.1.1 is released (React app, login, Tailscale hardening). Still open: the
+GitHub username (blocks the `browser-extensions` rename and the `hide-shorts` merge). Steps 4
+(tools section) and 5 (toolbox cleanup) are planned once clipvault runs on the M4.
 Sections marked *decided* or *agreed* are agreed with the owner; anything else is a proposal.
 
 ## What the owner wants
@@ -465,7 +465,7 @@ not the checkout.
 1. Stop the running `vidlib` (Ctrl+C).
 2. Back up the database: copy `.vidlib.db` (and `-wal`/`-shm` if present) out of the library.
 3. Install clipvault (needs git, for the toolbox dependency):
-   `uv tool install --managed-python https://github.com/shubhs-dev/clipvault/releases/download/v0.1.0/clipvault-0.1.0-py3-none-any.whl`
+   `uv tool install --managed-python https://github.com/shubhs-dev/clipvault/releases/download/v0.1.1/clipvault-0.1.1-py3-none-any.whl`
    (or the newest release).
 4. `clipvault -k`: set the web page's password (the page won't start without one).
 5. `clipvault <library> -n`: a dry run on an in-memory copy; nothing is renamed. Check the library
@@ -483,6 +483,14 @@ not the checkout.
    `~/Library/Application Support/clipvault/config.json`). Then from the phone, `/api/me` must
    say `local: false`; if it says `true`, stop and investigate (Open/Reveal would be allowed
    remotely).
+   ⚠️ Use `tailscale serve`, **never `tailscale funnel`** (Funnel puts the page on the public
+   internet; clipvault refuses Funnel-forwarded requests, but don't rely on that). Restart
+   clipvault after adding the host name.
+
+Final review (Opus, 2026-12-02, clipvault#13 → v0.1.1): fixed an uncapped request body, a tailnet
+client posing as `localhost` (local now also requires no `X-Forwarded-*` headers), Funnel
+requests, and `-u` installing any URL the API named. Verdict: safe over `tailscale serve` on a
+tailnet of the owner's own devices.
 
 Later updates: `clipvault -u` (or `-u VERSION` to go back), then Ctrl+C and rerun clipvault in its
 terminal. Flags to know: `-P` is `--port`, `-k` sets the password, `-u` updates, `-V` prints the
