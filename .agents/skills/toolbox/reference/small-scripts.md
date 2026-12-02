@@ -15,7 +15,7 @@ a y/n keypress.
 - **Folders** are swept only when what's left is leftover-type content, walking upward, never
   removing the scan root.
 - **History** (`.prunelib-history.json` in the working directory) records files *shown and
-  kept*, keyed by root-relative POSIX path with size + mtime, so a changed file (a vidlib
+  kept*, keyed by root-relative POSIX path with size + mtime, so a changed file (a clipvault
   re-encode in place) is suggested again. Written only on a normal finish (`q`/EOF): Ctrl+C means
   "didn't really review these".
 - **Skipped folders:** dot-folders and NAS recycle bins/snapshots (`#recycle`, `@Recycle`,

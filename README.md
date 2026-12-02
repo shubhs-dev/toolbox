@@ -3,6 +3,9 @@
 A collection of CLI tools for media processing, file organization, and game modding, written
 in Python and installed as a single package with [uv](https://docs.astral.sh/uv/).
 
+The video library app that used to live here as `vidlib` is now
+[clipvault](https://github.com/shubhs-dev/clipvault), which depends on this package.
+
 ## Scripts
 
 | Script | Description |
@@ -25,7 +28,6 @@ in Python and installed as a single package with [uv](https://docs.astral.sh/uv/
 | `prunelib` | Review the biggest, oldest or least-watched videos in a library and delete the ones you pick |
 | `sortmedia` | Move video files into folders based on the camelCase type tag in each filename |
 | `toolbox` | List all scripts in this repo with a brief description |
-| `vidlib` | Video library with a web page: download videos, compress compress new videos to 1080p, tag the resolution and sort by trip |
 | `wallready` | Prepare a folder of images for wallpaper use: JPG, downscaled and centre-cropped to 4K |
 
 ---
@@ -43,12 +45,11 @@ in Python and installed as a single package with [uv](https://docs.astral.sh/uv/
 | Tool | Required by |
 |------|-------------|
 | `ffmpeg` | `addsub`, `concatvid`, `cutvid`, `downscalevid`, `flipvid` |
-| `ffprobe` (ships with ffmpeg) | `concatvid`, `downscalevid`, `vidlib` |
-| `HandBrakeCLI` | `compressvid`, `vidlib` |
+| `ffprobe` (ships with ffmpeg) | `concatvid`, `downscalevid` |
+| `HandBrakeCLI` | `compressvid` |
 | `magick` (ImageMagick 7) | `convertimg`, `wallready` |
 | `7z` (7-Zip) | `cybermod` |
-| `yt-dlp`, `aria2c` | `vidlib` (downloads) |
-| `addsub` (on PATH) | `autosub`, `vidlib` (optional — enables subtitle merging) |
+| `addsub` (on PATH) | `autosub` |
 
 ### macOS
 
@@ -210,7 +211,7 @@ Use `-P` to point at your own directory of preset `.json` files instead.
 **Audio:** both presets keep *every* audio track and encode each to stereo AAC at 160 kbps.
 Surround is downmixed rather than kept as 5.1 — measured, that's the better trade, since
 ffmpeg's AAC encoder handles multichannel poorly. Passthrough was measured ~28% larger on a
-PCM + DTS + AAC source. These presets are shared with `vidlib`.
+PCM + DTS + AAC source. These presets are shared with [clipvault](https://github.com/shubhs-dev/clipvault).
 
 ---
 
@@ -615,292 +616,6 @@ a built-in volume map covering volumes 1–115 with official English titles.
 
 ---
 
-### vidlib
-
-A video library: download videos into it from a web page, optimise new videos to 1080p, tag
-them with their resolution and sort them into trip folders. Built to run continuously next to
-the library — the pipeline is `compressvid` and `sortmedia` welded into one unattended process.
-
-```bash
-vidlib /Volumes/Media/Library         # watch, poll every 30s, serve the web page
-vidlib -W                             # just the pipeline, no web page
-vidlib -X ~/Downloads/tmp             # download only, into that folder
-vidlib -I                             # make every preview and fingerprint now
-vidlib . -A ~/Desktop/clip.mp4        # add a video as is: tagged and filed, never encoded
-vidlib -P 9000 -b                     # web page on port 9000, don't open a browser
-vidlib -O                             # process what's there, then exit
-vidlib -n                             # dry run: show what would happen
-vidlib -r                             # report sub-1080p files and the review queue
-vidlib -l                             # list every video in the library, alphabetically
-vidlib -l library.txt                 # write that list to library.txt instead
-vidlib -a alice                       # everything with Alice in it
-vidlib -R 720p -c Lakes               # filters combine: 720p videos in Lakes
-vidlib -T Restored                    # by [tag]
-vidlib -U                             # files not named People - Title - Collection
-vidlib -D                             # videos the library holds more than once
-vidlib -s                             # merge waiting subtitles only, then exit
-vidlib -H 01:00-07:00 -L 4            # only encode off-hours, and back off under load
-```
-
-For every video that appears **directly in the library root**:
-
-1. **Transcode** — the `hw-720` preset for ≤720p sources, `hw-1080` otherwise. Neither preset
-   upscales. Every audio track is kept and encoded to stereo AAC 160k. The result is kept only
-   when it's smaller than the original; the original goes to the Recycle Bin, never deleted
-   outright.
-2. **Tag** — `People - Title - Trip` → `People - Title - Trip [1080p].mp4`, plus `10bit` when
-   the file is 10-bit (`[1080p 10bit]`; 8-bit carries no token, since it's the norm). Tags you
-   added yourself survive, and the managed tokens are replaced rather than duplicated, so
-   `[Restored 720p]` becomes `[Restored 1080p]` after an external upscale. The tag always
-   describes the finished file — if a transcode is discarded for being larger, it reverts.
-3. **Deduplicate** — a copy of the same video anywhere in the library is found: the same people,
-   title and collection, whatever the order or case and whatever the tags, so
-   `Alice, Bob - Day 1 - Lakes [1080p]` and `bob and alice - day 1 - lakes` are one video.
-   People may be separated by commas, `&` or `and`. Only names with all three parts take part:
-   a file named any other way (`Movie - Director's Cut`, `IMG_1234`) is never matched as a
-   duplicate, and `-U` lists those files so you can rename them. A higher-resolution or more complete copy
-   replaces the one already in the library (the old one goes to the Recycle Bin). Anything
-   ambiguous — higher res but shorter, longer but lower res — is parked in `_review/` rather
-   than decided unattended. So is a same-named file whose **picture** differs from the
-   library's copy (see *Fingerprints* below): two videos that only share a name never replace
-   each other. A file whose picture matches a video under *another* name is reported (and
-   listed under Duplicates), but filed as usual.
-4. **Sort** — moved into the folder named by the **Trip** field, the last `' - '`-separated part
-   of the name. A name without all three fields is tagged, left in root and reported.
-
-Subfolders are never scanned, so trip folders and any folder you use to stage files by hand are
-left completely alone.
-
-**Progress** — while a batch runs, the current file's encode bar sits above an overall bar
-pinned to the bottom of the screen: files done and left (`Overall 3/10 · 7 left`), a running
-tally (`✓ 3 done  1 skipped`), elapsed time and an ETA. The overall bar advances during each
-encode rather than only when a file finishes, so the ETA is meaningful even with a few long
-files.
-
-**Subtitles** — on every poll, vidlib also looks for subtitle files sitting in the root
-and matches each one to the video with the same name — language/flag suffixes (`.en`, `.pt-BR`,
-`.forced`) and the video's `[tags]` ignored, people in any order, case and spacing ignored, as
-duplicate detection reads names. Only when no video has the same name does it fall back to the
-video's first `' - '` field appearing in the subtitle's name (clip codes like `A001C003`). Only an unambiguous 1:1 match is merged — a subtitle matching more
-than one video, or a video claimed by more than one subtitle, is left alone and retried next
-poll rather than guessed at. A match is merged in with `addsub` and tagged `[... Sub]` in the
-bracket group instead of getting `addsub -u`'s `" - Sub"` filename suffix. This works whether
-the subtitle is already there when the video is first processed, or dropped in later for a
-video that's already been optimised and filed into a trip folder — the video is found wherever
-it currently lives. Requires the `addsub` command; if it's missing, subtitle merging is silently
-disabled rather than blocking the rest of the pipeline. Disable it with `-S/--no-subs`, or run
-*only* this step with `-s/--subs-only` — one merging pass, then exit, encoding and sorting
-nothing. It needs just `addsub` and `ffprobe`, and is dispatched before the HandBrake check and
-the encoder probe, so it stays quick and works on a machine that can't encode at all.
-
-**Fingerprints** — every video gets a content fingerprint: twelve frames from across it, each
-shrunk to a 9×8 greyscale picture and turned into a 64-bit difference hash, which survives
-re-encoding, a change of resolution or codec, and renaming. One ffmpeg pass per video makes it
-together with the Library tab's thumbnail and hover preview. While the web page runs this
-happens in the background, one video at a time at low priority, for every video still missing
-something (the Library tab shows how far it's got, and new videos are done as they're filed);
-`-I/--index` does the whole library in one go and exits, printing how much space the cache
-takes. The images live in `.vidlib-cache/thumbs/` at the library root — roughly 0.1–0.3 MB a
-video, mostly the hover filmstrip — named after the file's size and modified time rather than
-its path, so renaming or filing a video keeps them; images of videos that have gone are
-deleted. Two videos count as the same picture when their lengths are within 2 seconds (or 2%)
-and at least 80% of the frames both can compare are within a few bits; flat frames (black, a
-single-colour title card) are left out. Copies of different lengths — an extra intro, a cut
-ending — can't be compared this way and are left to their names. Fingerprints are used to stop
-a same-named but different video replacing yours, and to list same-picture videos under
-Duplicates (`-D`, and the page, where **Not the same video** hides a wrong match). They never
-move or trash anything on their own.
-
-**Querying** — `-l/--list` prints the library's videos as a table (file, resolution, bit depth,
-folder), alphabetically, and exits. Unlike the pipeline this covers the *whole* library, trip
-folders included; `_review/` and files that have gone are left out. Narrow it with any mix of:
-
-- `-a/--person NAME` — videos with that person (`-a ali` finds Alice)
-- `-c/--collection NAME` — videos in that collection
-- `-R/--resolution RES` — videos at that resolution (`720p` or just `720`)
-- `-T/--tag TAG` — videos carrying that `[tag]`
-- `-U/--unnamed` — videos whose names don't follow `People - Title - Collection`. They get no
-  people or collection, so person/collection searches and duplicate matching skip them; the
-  `-r` report says how many there are
-
-All are case-insensitive, and every text filter matches part of a value. A filter on its own
-implies `-l`, so `vidlib -a alice` is enough. Pass a filename (`-l library.txt`) to write the
-matching names there, one per line, instead of printing a table; you're asked before an existing
-file is overwritten.
-
-`-D/--duplicates` lists every video the library holds more than once — the same people, title and
-collection, in any order or case and whatever the tags — with each copy's resolution, duration,
-size and folder. It's a report only: nothing is moved or deleted.
-
-| Flag | Default | Purpose |
-|------|---------|---------|
-| `-t, --interval` | `30` | Seconds between scans |
-| `-O, --once` | off | Process existing files and exit |
-| `-n, --dry-run` | off | Show planned rename, destination and duplicate verdict; change nothing |
-| `-r, --report` | off | List files below 1080p and the review queue, then exit |
-| `-l, --list` | off | List the library's videos as a table, then exit; with a `FILE` argument, write their names there instead |
-| `-a, --person` | — | With `-l`: only videos with this person (case-insensitive, partial) |
-| `-c, --collection` | — | With `-l`: only videos in this collection (case-insensitive, partial) |
-| `-R, --resolution` | — | With `-l`: only videos at this resolution, e.g. `720p` or `720` |
-| `-T, --tag` | — | With `-l`: only videos carrying this `[tag]` (case-insensitive, partial) |
-| `-U, --unnamed` | off | With `-l`: only videos not named `People - Title - Collection` |
-| `-D, --duplicates` | off | List videos the library holds more than once — by name, or by picture where fingerprinted — then exit (report only) |
-| `-I, --index` | off | Make every video's thumbnail, hover preview and fingerprint now, then exit (the web page does it in the background) |
-| `-A, --adopt` | — | Add these videos without encoding them: moved into the root, then tagged, deduplicated and filed (give `ROOT` first) |
-| `-F, --force` | off | Re-process files the library database already knows as done |
-| `-g, --gpu` | `auto` | `auto`/`nvidia`/`amd`/`apple`/`intel`/`cpu`; env `VIDLIB_GPU` |
-| `-Q, --quality` | preset's | Override the preset's quality value |
-| `-B, --bit-depth` | `auto` | `auto` matches the source (10-bit stays 10-bit, 8-bit isn't inflated); `8`/`10` force it |
-| `-H, --hours` | none | Only start encodes inside e.g. `01:00-07:00` |
-| `-L, --max-load` | none | Skip a scan while the 1-min load average exceeds this (POSIX) |
-| `-d, --on-duplicate` | `auto` | `auto` (replace on a clear win, park anything ambiguous) \| `review` (park every duplicate) \| `ignore` (file both copies) |
-| `-N, --no-nice` | off | Don't de-prioritise the encoder process |
-| `-p, --preset-1080` | `hw-1080` | Preset for sources above 720p |
-| `-q, --preset-720` | `hw-720` | Preset for sources at 720p or below |
-| `-S, --no-subs` | off | Don't scan for or merge matching subtitle files |
-| `-s, --subs-only` | off | Merge waiting subtitle files and exit; encode and sort nothing |
-| `-W, --no-web` | off | Run the pipeline without the web page (and so without downloads) |
-| `-X, --download-only` | off | Serve only downloads, into `DIR` (default: `.`); encode nothing |
-| `-P, --port` | `8642` | Port for the web page on 127.0.0.1 |
-| `-b, --no-browser` | off | Don't open the web page in a browser on start |
-| `-j, --jobs` | `2` | Downloads to run at once |
-
-The library root defaults to env `VIDLIB_LIBRARY`, else the current folder.
-
-**Downloads (the web page)** — while vidlib watches, it serves a page at
-`http://127.0.0.1:8642/` and opens it in your browser. Paste a URL and the page's title; the
-title is split into segments on ` - ` (or a spaced `–`/`—`) and `|`, and each segment gets a
-role — **P**eople, **T**itle, **C**ollection or skip — which you can change with a click:
-
-```
-DougDoug - Atrioc - The Conspiracy Episode - Part 1 - Lemonade Stand | YouTube
-P          P        T                        T        C                 ×
-→ DougDoug, Atrioc - The Conspiracy Episode - Part 1 - Lemonade Stand.mp4
-```
-
-Any number of segments can be people (each split into names on `,` `&` `and` `x` `+`) or
-title (kept in order, joined with ` - `); there's one collection; the part after the last `|`
-is usually the site's name and starts out skipped. The order in the title doesn't matter. The
-first guess comes from the people and collections the library already has: a name written
-differently only in case or spacing takes the library's spelling, and one that's close
-(`Doug-Doug`, `Jose`) offers it — "did you mean DougDoug?" — without changing anything until you
-click. The People and Collection boxes autocomplete from the library too. **Add to queue** is
-only enabled once the name has people, a title and a collection; "Download anyway" is there for
-the odd video you'll name later.
-
-Under each field are pills. Known people and collections that the title mentions are offered
-there: clicking one moves the name out of the title and into its field, which makes short
-work of a badly named file whose whole name is its title. The fill-ins **Unknown** (every field)
-and **Clips** (collection) are there for a field you can't name yet. Both the Add form and the
-Library's rename form have them, and both warn when the name is one the library already has: duplicate
-detection would then treat the two files as the same video and keep only the better copy —
-so two different clips can't both be `Unknown - Unknown - Clips`. When renaming from the Library,
-a field left blank is taken as **Unknown**.
-
-Downloads run `-j` at a time (yt-dlp with aria2c), each in its own folder under `_incoming/`,
-which the pipeline never looks in. A finished download is moved into the root, where the
-pipeline picks it up like any other new file; a name that's already taken there waits on the
-page instead of overwriting anything. The page shows each download's progress, speed and time
-left, an overall bar, and Retry / Cancel / Remove. **Paste many URLs** fetches each one's title
-and lists them under *Needs naming* to name one by one. The queue is kept in the library
-database, so quitting mid-download resumes next time. Paste a link you've downloaded before
-— even written differently, like `youtu.be/…` for a `youtube.com/watch?v=…` — and the form says
-when, under which name, and where that video is now (or that it's gone). The page only listens on `127.0.0.1`
-and refuses requests from other websites.
-
-**The library on the page** — the **Library** tab is a browsable view of the database: search
-by name, filter by person, collection and resolution, or switch to the duplicates, the badly
-named files (`-U`), what's waiting in `_review/`, or **Parts**: sets of videos that look like
-parts of one (`P1`, `Part 2`, `Ep 3`, `Part II`, `2/3`, `Part 1-5`…), matched loosely by title
-whatever their people or collection, with gaps and doubled parts flagged and a **Not parts**
-button for a wrong guess. **Merge…** opens the merge screen: the parts in order (tick
-what belongs, drag or ↑/↓ to reorder, search to add a missed one), the merged video's name
-(everyone from every part, the most shared collection, the title without the marker — all
-editable), and what it takes: "joined as they are", or which part will be re-encoded or
-downscaled to match. Merges wait for the pipeline (one heavy job at a time; Pause applies)
-and are done by `concatvid`, which only sends the parts to the Trash once the joined video is
-confirmed to be as long as all of them. The result is filed like any new video, without
-being encoded again (the parts already were). To merge videos the Parts view didn't find, tick them
-in the grid (a checkbox appears on hover) and choose **Merge selected…**. Each video has a thumbnail (one frame,
-made ahead in the background — see *Fingerprints* — or the first time it's shown, and cached
-in `.vidlib-cache/` at the library root). Rest the pointer on one for a moment and it steps through twelve frames from across the
-video (moving across the picture scrubs them). Click one to **Play** it, **Show in Finder**,
-**Rename** it — the same People / Title /
-Collection fields and suggestions as a download, keeping its `[tags]`, and moved into the new
-collection's folder with its history — or **Move to Trash** (after a confirmation; never
-deleted outright). Only files the database knows can be touched, and the file the pipeline is
-working on is left alone.
-
-**Review on the page** — the **Review** tab (with a count when anything is waiting) shows each
-file parked in `_review/` beside the library copy it was compared with — resolution, bit depth,
-length, size, subtitles and tags, the better value highlighted. **Keep this one** sends the
-library's copy to the Trash; **Keep the library's** trashes the parked one; **Keep both** asks
-for a different title (or people) first, since two copies of the same video can't both stay.
-A kept file goes back to the library root and the pipeline files it — encoding it first if it
-was parked before its encode.
-
-**The pipeline on the page** — the page also shows what the pipeline is doing: the file being
-encoded with its preset, encoder, progress and time left; the rest of the batch; and what
-happened to the last few files (sorted into which folder, parked for review, skipped). **Pause**
-stops after the current file; **Stop now** also stops its encode, leaving the file in the root
-untouched and not counted as a failure. New files wait in the root until you **Resume**. The
-`-H`/`-L` settings are shown but only changed on the command line. While anything downloads or
-encodes, vidlib keeps a Mac from idle-sleeping (`caffeinate -i`), and lets it sleep again once
-idle. If the library's disk is unplugged, the pipeline waits — nothing is synced, so nothing is
-marked missing — and the page says so until the disk is back. An imported download's row
-follows its video to wherever the pipeline files it.
-
-**Download-only** (`-X DIR`) — for when the library's disk is full: nothing is encoded, and
-downloads go into `DIR` (default: the current folder) instead, still recorded in the library's
-database. Once there's room, **Move into library** on the page moves them into the root
-(copying across disks safely, checking the size before removing the original), and the
-pipeline takes it from there.
-
-**Adopting** (`-A FILE...`) — for a video that's already in good shape: it joins the library
-without being encoded. Each file is moved into the root (from anywhere — another disk, one of
-the library's folders) and recorded as already compressed, so the pipeline only tags it,
-compares it against the library's copies and files it. If vidlib is running on the library
-that happens on its next poll — `-A` doesn't need the library's lock, so it runs alongside;
-otherwise `-A` files it right away. A name the root already has is refused, never
-overwritten. `-n` previews it.
-
-**Encoder** — the bundled presets specify AMD's `vce_h265`, but the encoder is chosen at
-runtime: if the preset's own encoder is available it's used untouched, otherwise HandBrake's
-detected encoders are checked in a per-platform order (NVENC / VCE / QSV / VideoToolbox, then
-x265 on the CPU). Only `-e` and `-q` are overridden on the command line, so preset files are
-never edited. VideoToolbox's quality scale is inverted relative to the others and is remapped
-accordingly. An auto-selected GPU that fails mid-encode is retried once on the CPU; an
-explicitly requested one is not.
-
-**Bit depth** — every backend has a 10-bit encoder too (`vce_h265_10bit`, `nvenc_h265_10bit`,
-`qsv_h265_10bit`, `vt_h265_10bit`, `x265_10bit`). On `auto` it follows the source: a 10-bit or
-HDR grade stays 10-bit instead of being flattened, while 8-bit sources are left at 8-bit
-(pushing them through a 10-bit encoder gains nothing real). 12-bit sources encode as 10-bit. If
-the chosen backend has no 10-bit encoder in your HandBrake build, it stays 8-bit and says so.
-
-**Running it as a service** — it's a plain foreground process, so `systemd`, `nohup` or a
-Windows scheduled task all work. It de-prioritises the encoder by default, and
-`-H`/`-L` keep it out of the way of live playback. A run killed mid-encode restores the source
-file on restart.
-
-**Keeping files out** — files in folders are left alone, but they *are* recorded as part of the
-library (shown on the page, compared as duplicates). To keep a folder out altogether, put an
-empty `.vidlib-ignore` file in it (`touch "Not mine/.vidlib-ignore"`): nothing in it is recorded,
-shown, matched as a duplicate or filed into, and anything already recorded there is forgotten.
-
-**Library database** — everything vidlib knows lives in `.vidlib.db` at the library
-root: a single SQLite file, no server, and you can open it with any SQLite viewer. Before each
-poll it's synced with the disk — a file you rename or move by hand keeps its history and is
-never re-encoded (it's recognised by its size and modified time), files you add to folders
-yourself are recorded as they are, and files that have gone are marked missing. The old
-`.optimiselib.json` log is imported on the first run and kept as
-`.optimiselib.json.migrated`, and a library last used as `optimiselib` has its `.optimiselib.db`
-renamed `.vidlib.db` (a `.video-download-queue.json` in the download folder is imported the
-same way, once). A dry run (`-n`) works on an in-memory copy, so it changes nothing. Keep the library on a
-local disk: SQLite's locking isn't reliable over a network share.
-
----
-
 ### prunelib
 
 Free up space in a media library without buying another disk. Run it from the library root:
@@ -939,7 +654,7 @@ the file is deleted outright.
 
 Files you were shown and kept are recorded in `.prunelib-history.json` in the directory you ran
 it from and skipped next time, so each run moves on to new suggestions. A file comes back if
-its size or modified date changes, for example after `vidlib` re-encodes it. History is
+its size or modified date changes, for example after `clipvault` re-encodes it. History is
 saved when you finish with `q`; Ctrl+C leaves it untouched. Dot-folders and NAS
 recycle-bin/snapshot folders (`#recycle`, `@Recycle`, `$RECYCLE.BIN`, `@eaDir`) are never
 scanned.

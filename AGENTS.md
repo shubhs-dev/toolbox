@@ -2,10 +2,18 @@
 
 CLI tools for media processing, file organisation and game modding: one Python distribution
 (`shubhs-toolbox`, importable as `toolboxcli`) installed with uv. Every command in
-`[project.scripts]` (20, from `addsub` to `wallready`) becomes a real executable on `PATH`,
+`[project.scripts]` (19, from `addsub` to `wallready`) becomes a real executable on `PATH`,
 identically on Windows (Git Bash/MSYS2, the main platform) and macOS. Tests are pytest, in `tests/`.
 
 > Changing a command's behaviour, encoding, naming or file handling? Load the **`toolbox`** skill.
+
+The video library app (`vidlib` until December 2026) lives in its own repo,
+[clipvault](https://github.com/shubhs-dev/clipvault), and depends on this package from git. ⚠️ What
+it imports is an API: `_common` (`console`, `trash`, `tooling`, `handbrake`, `ffprobe`,
+`progress`, `humanize`, `pathsafe`, `confirm`), `concatvid` (run as `python -m
+toolboxcli.concatvid.cli`, plus `concatvid.core`'s checks) and the HandBrake presets. A breaking
+change to any of them needs clipvault's pin bumped in the same sitting: the commit sha in its
+`pyproject.toml` dependency, then `uv lock --upgrade-package shubhs-toolbox` there.
 
 ## Commands
 
@@ -24,8 +32,8 @@ for cmd in $(uv run python -c "import tomllib;print(*tomllib.load(open('pyprojec
 
 `.github/workflows/ci.yml`: ruff + pyright, and pytest on Windows × Python 3.14 for a PR; on
 `main`, pytest on Ubuntu and Windows × 3.11 (the `requires-python` floor) and 3.14 (what
-`uv tool install --managed-python` picks). Only Ubuntu installs HandBrakeCLI, so the encode/sort
-integration tests run there and skip elsewhere. Never skip or disable a test to get green.
+`uv tool install --managed-python` picks). No test needs ffmpeg or HandBrakeCLI, so CI installs
+neither. Never skip or disable a test to get green.
 
 - `requires-python` is the oldest Python still in support (3.11, EOL October 2027); uv installs
   its own newer Python, so raising the floor costs users nothing.
@@ -36,8 +44,8 @@ integration tests run there and skip elsewhere. Never skip or disable a test to 
 
 ## Types
 
-pyright is **basic** over `src/` and **strict** for `*/core.py`, `vidlib/naming.py` and
-`vidlib/parts.py` (the I/O-free parsing and decision logic, where full types are cheap).
+pyright is **basic** over `src/` and **strict** for `*/core.py` (the I/O-free parsing and
+decision logic, where full types are cheap).
 `pythonVersion = "3.11"`, so a stdlib call newer than 3.11 is flagged. Annotate ffprobe/JSON
 payloads `dict[str, Any]` / `list[dict[str, Any]]`, not bare `dict` (strict reports it as
 unknown). When pyright can't see an invariant (e.g. `plan` is only None in a dry run), narrow
@@ -45,14 +53,12 @@ with an `assert` that states it, never `# type: ignore`.
 
 ## Tests
 
-- `tests/fixtures/*.json` are real-world inputs → expected results (`jellyname`, `kavitaname`,
-  `vidlib_titles`, `vidlib_parts`). A new pattern gets a fixture row, not reasoning about the
+- `tests/fixtures/*.json` are real-world inputs → expected results (`jellyname`, `kavitaname`). A new pattern gets a fixture row, not reasoning about the
   regexes in isolation. Fixtures pin current behaviour: a wrong-looking row is a bug to fix in
   the code (then the row), never a row to delete.
-- `tests/test_integration.py` runs the real commands as subprocesses on throwaway folders
-  (`run_cli`, `make_video`, `sandbox_env` in `conftest.py`): videos are generated with ffmpeg,
-  `HOME` points into the tmp dir so nothing reaches the real Trash, and a missing binary skips
-  the test via `needs()`. vidlib downloads use a fake `yt-dlp` (POSIX only), never the network.
+- The tests are unit tests over the parsers, `_common` and the pure `core.py` logic, plus
+  `test_project.py` (every command's `--help`, and the three script lists agreeing). Nothing runs
+  ffmpeg or HandBrake; end-to-end encode tests live in clipvault.
 
 ## Package layout
 
@@ -60,10 +66,9 @@ with an `assert` that states it, never `# type: ignore`.
 src/toolboxcli/
 ├── _common/                   # shared modules, used by every script (map below)
 ├── <name>/cli.py              # one package per command; main() is the [project.scripts] entry point
-├── <name>/core.py             # concatvid cybermod downscalevid jellyname kavitaname prunelib vidlib wallready
-├── compressvid/data/handbrake-presets/*.json   # package data, shared with vidlib
-├── mergemanga/data/volume_map.json             # package data
-└── vidlib/                    # cli core db naming parts fetcher downloads index library server status instance; data/web/
+├── <name>/core.py             # concatvid cybermod downscalevid jellyname kavitaname prunelib wallready
+├── compressvid/data/handbrake-presets/*.json   # package data, also used by clipvault
+└── mergemanga/data/volume_map.json             # package data
 ```
 
 `cli.py` holds argparse wiring, filesystem I/O and subprocess calls; logic that outgrows
@@ -83,7 +88,7 @@ parse-and-dispatch goes in `core.py`. Package data is declared in
 |`confirm.py`|`confirm(prompt, choices, default)`: single-keypress prompt, `input()` without a tty|
 |`humanize.py` / `progress.py`|`human_size(n)` / rich `spinner()` and `bar()` factories|
 |`tooling.py`|`require_tool`, `detached_kwargs`, `terminate_tree`|
-|`handbrake.py`|Presets, `transcode()`, `available_encoders()`, `wait_stable()` (compressvid + vidlib)|
+|`handbrake.py`|Presets, `transcode()`, `available_encoders()`, `wait_stable()` (compressvid, clipvault)|
 |`encoders.py`|ffmpeg GPU/CPU encoder selection by probe (downscalevid, concatvid)|
 |`images.py` / `pathsafe.py`|Image extensions and aliases / `sanitize_for_path` (Windows-illegal characters)|
 

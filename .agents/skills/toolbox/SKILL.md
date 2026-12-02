@@ -1,6 +1,6 @@
 ---
 name: toolbox
-description: Design notes, conventions and gotchas for the toolbox repo's CLI commands (compressvid, concatvid, downscalevid, jellyname, kavitaname, prunelib, wallready, cybermod, vidlib and the rest) and their shared `_common` modules. Load this when changing a toolbox command's behaviour, its encoding, naming or file-handling logic, its HandBrake presets or ffmpeg arguments, or anything in vidlib (pipeline, database, downloads, web page, library, review).
+description: Design notes, conventions and gotchas for the toolbox repo's CLI commands (compressvid, concatvid, downscalevid, jellyname, kavitaname, prunelib, wallready, cybermod and the rest) and their shared `_common` modules. Load this when changing a toolbox command's behaviour, its encoding, naming or file-handling logic, or its HandBrake presets or ffmpeg arguments.
 ---
 
 # toolbox
@@ -13,19 +13,15 @@ file for the area you're changing before you change it.
 
 |File|Read it when|
 |---|---|
-|**`reference/gotchas.md`**|**Before touching encoding, audio, concatenation, trashing/moving files, subprocesses or vidlib's library disk.** Numbered landmines|
+|**`reference/gotchas.md`**|**Before touching encoding, audio, concatenation, trashing/moving files or subprocesses.** Numbered landmines|
 |`reference/media-encoding.md`|HandBrake presets and their audio settings, `_common/encoders.py` GPU probing, bit depth, `detached_kwargs`, `_common/output.py` / `streams.py`|
 |`reference/concatvid.md`|concatvid: the normalization plan, explicit maps, the length check, its two modes|
 |`reference/naming-parsers.md`|jellyname or kavitaname: tokenize-then-classify, the Kavita round trip, fixtures|
 |`reference/small-scripts.md`|prunelib, wallready, cybermod, mergemanga, downscalevid, autosub, compressvid's UI|
-|`reference/vidlib/pipeline.md`|vidlib's shape (one process, localhost), the encode/sort loop, filename tags, encoder choice, bit depth, subtitles, `-A`, queries, `PipelineStatus`|
-|`reference/vidlib/db.md`|`.vidlib.db`: match keys, schema versions and migrations, `sync_library`, `_incoming/`, `.vidlib-ignore`|
-|`reference/vidlib/naming-and-parts.md`|Turning a page title into `People - Title - Collection`; finding and merging parts|
-|`reference/vidlib/downloads.md`|`fetcher.py` (yt-dlp + aria2c) and `downloads.py` (the queue, `move_file`, download-only mode)|
-|`reference/vidlib/web.md`|`server.py` (Host/Origin/JSON checks, SSE, port fallback), the page, `LibraryLock`|
-|`reference/vidlib/library-review.md`|The Library and Review tabs, thumbnails and filmstrips (`index.py`), content fingerprints|
 
-`reference/vidlib/` is kept together so it can move whole to vidlib's own repo.
+The video library app (formerly `vidlib`) has its own repo with its own skill:
+[clipvault](https://github.com/shubhs-dev/clipvault). It depends on this package's `_common`,
+`concatvid` and HandBrake presets (see the root `AGENTS.md`).
 
 ## The 30-second model
 
@@ -33,14 +29,12 @@ file for the area you're changing before you change it.
 pyproject [project.scripts] ──► toolboxcli/<name>/cli.py:main()   argparse; docstring = --help
                                    ├─► <name>/core.py              pure logic, pyright strict, no I/O
                                    ├─► toolboxcli/_common/*        console, trash, output, streams, prompts, progress
-                                   └─► subprocess: ffmpeg, ffprobe, HandBrakeCLI, magick, 7z, yt-dlp, aria2c
+                                   └─► subprocess: ffmpeg, ffprobe, HandBrakeCLI, magick, 7z
                                        (checked first with require_tool())
-vidlib = one long-running process: encode pipeline (main thread) + 127.0.0.1 web page (server threads)
-         + yt-dlp workers, sharing one SQLite library database (.vidlib.db) in the library root
 ```
 
 Every script is standalone: one script calls another only as a subprocess (`autosub` runs
-`addsub`, vidlib runs `python -m toolboxcli.concatvid.cli`), never by importing its internals.
+`addsub`, clipvault runs `python -m toolboxcli.concatvid.cli`), never by importing its internals.
 
 ## Non-negotiables
 

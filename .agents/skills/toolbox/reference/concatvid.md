@@ -1,7 +1,7 @@
 # concatvid
 
 Joins the parts of a video with ffmpeg's concat demuxer, normalizing parts first when they
-can't be stream-copied together. vidlib's merges run this module too (`vidlib/naming-and-parts.md`).
+can't be stream-copied together. clipvault's merges run this module too.
 
 ## Two modes, one `concat_group()`
 
