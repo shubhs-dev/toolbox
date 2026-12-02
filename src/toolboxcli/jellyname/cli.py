@@ -35,9 +35,11 @@ If no directory is given, the current working directory is used.
 
 Usage:
     jellyname [options] [directory]
-    jellyname
+
+Examples:
+    jellyname                        # organise the current folder
     jellyname ~/Downloads/movies
-    jellyname -n /mnt/media/shows
+    jellyname -n /mnt/media/shows    # preview only
 """
 
 from __future__ import annotations

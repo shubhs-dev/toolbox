@@ -9,7 +9,10 @@ searched recursively for a matching subfolder (case-insensitive); if found, the 
 moved there, otherwise you're prompted to create it.
 
 Usage:
-    sortmedia
+    sortmedia [location_a]
+
+Examples:
+    sortmedia                       # Location A is the current folder
     sortmedia ~/Videos/LocationA
 """
 

@@ -16,8 +16,11 @@ decide whether to replace.
 
 Usage:
     flatten [options]
-    flatten --yes
-    flatten --dry-run
+
+Examples:
+    flatten -n    # dry run: show what would move
+    flatten       # prompt on each filename conflict
+    flatten -y    # replace conflicting files without asking
 """
 
 from __future__ import annotations

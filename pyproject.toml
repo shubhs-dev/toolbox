@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shubhs-toolbox"
-version = "0.1.0"
+version = "0.2.0"
 description = "Personal CLI toolbox for media processing and game modding"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -41,6 +41,7 @@ wallready = "toolboxcli.wallready.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"toolboxcli" = ["py.typed"]
 "toolboxcli.compressvid" = ["data/handbrake-presets/*.json"]
 "toolboxcli.mergemanga" = ["data/*.json"]
 

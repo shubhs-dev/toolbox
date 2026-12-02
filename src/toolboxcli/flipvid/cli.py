@@ -5,11 +5,7 @@ Requires:
     ffmpeg, ffprobe
 
 Usage:
-    flipvid -x movie.mp4                 # flip horizontally (mirror)
-    flipvid -y movie.mp4                 # flip vertically (upside down)
-    flipvid -x -y movie.mp4 out.mp4      # flip both axes
-    flipvid -x -q 20 movie.mp4           # custom encode quality
-    flipvid -x -f movie.mp4 out.mp4      # replace an existing out.mp4
+    flipvid [options] <video_file> [output_file]
 
 Flipping re-encodes the video stream (filters can't stream-copy); audio is
 always stream-copied unchanged. Every audio and subtitle track is kept, along
@@ -21,6 +17,13 @@ file is never overwritten unless -f/--force is given, in which case the old file
 is moved to the Trash first.
 
 Output filename is auto-derived as <stem>.flip.<h|v|hv>.<ext> if not given.
+
+Examples:
+    flipvid -x movie.mp4                 # flip horizontally (mirror)
+    flipvid -y movie.mp4                 # flip vertically (upside down)
+    flipvid -x -y movie.mp4 out.mp4      # flip both axes
+    flipvid -x -q 20 movie.mp4           # custom encode quality
+    flipvid -x -f movie.mp4 out.mp4      # replace an existing out.mp4
 """
 
 from __future__ import annotations

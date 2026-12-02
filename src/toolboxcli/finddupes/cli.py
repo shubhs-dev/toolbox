@@ -7,7 +7,11 @@ than once along with their full paths.
 
 Usage:
     finddupes [options] [directory]
-    finddupes -c -i ~/Documents
+
+Examples:
+    finddupes                     # scan the current folder
+    finddupes ~/Pictures
+    finddupes -c -i ~/Documents   # most-duplicated first, ignoring case
 """
 
 from __future__ import annotations

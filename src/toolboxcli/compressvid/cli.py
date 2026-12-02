@@ -13,6 +13,9 @@ Requires:
     HandBrakeCLI
 
 Usage:
+    compressvid [options] [watch_dir]
+
+Examples:
     compressvid                          # watch cwd, default preset
     compressvid -p hw-1080 ~/Videos      # explicit preset & folder
     compressvid -O                       # process existing then exit

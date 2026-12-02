@@ -5,14 +5,7 @@ Requires:
     ffmpeg, ffprobe
 
 Usage:
-    cutvid <video_file> [output_file]
-    cutvid -s 00:01:30 -e 00:05:00 movie.mkv
-    cutvid -s 90 -d 120 movie.mp4 clip.mp4
-    cutvid -s 00:01:30 movie.mkv
-    cutvid -e 00:05:00 movie.mkv
-    cutvid -s 1:30 -e 5:00 -r movie.mkv clip.mkv
-    cutvid -s 1:30 -e 5:00 -f movie.mkv clip.mkv
-    cutvid -s 1m30s -e 1.05.00 movie.mkv
+    cutvid [options] <video_file> [output_file]
 
 Times (for -s, -e and -d) accept any of:
     90          seconds            (decimals allowed: 90.25)
@@ -43,6 +36,13 @@ is moved to the Trash first.
 
 Output filename is auto-derived as <stem>.cut.<start>-<end>.<ext> if not given,
 e.g. movie.cut.1m30s-5m00s.mkv.
+
+Examples:
+    cutvid -s 00:01:30 -e 00:05:00 movie.mkv
+    cutvid -s 90 -d 120 movie.mp4 clip.mp4        # 120 s starting at 1:30
+    cutvid -s 00:01:30 movie.mkv                  # from 1:30 to the end
+    cutvid -s 1:30 -e 5:00 -r movie.mkv clip.mkv  # frame-accurate start
+    cutvid -s 1m30s -e 1.05.00 movie.mkv
 """
 
 from __future__ import annotations

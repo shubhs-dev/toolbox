@@ -34,14 +34,14 @@ Requires:
     ffmpeg, ffprobe
 
 Usage:
-    concatvid a.mp4 b.mp4 c.mp4                  # join in this order → a.concat.mp4
-    concatvid "Day 1.mp4" "Day 2.mp4" -o Holiday # → Holiday.mp4, next to Day 1.mp4
-    concatvid a.mp4 b.mp4 -o ~/out/joined.mkv    # explicit path and container
-    concatvid a.mp4 b.mp4 -o Holiday -f          # replace an existing Holiday.mp4
+    concatvid [options] [VIDEO ...]
+
+Examples:
+    concatvid a.mp4 b.mp4 c.mp4                  # join in this order -> a.concat.mp4
+    concatvid "Day 1.mp4" "Day 2.mp4" -o Holiday # -> Holiday.mp4, next to Day 1.mp4
     concatvid -a                                 # scan the current folder for parts
-    concatvid -a ~/Videos/raw -y                 # scan a folder, no prompts
     concatvid -a ~/Videos/raw -n                 # preview groups without joining
-    concatvid -g cpu a.mp4 b.mp4                 # force software encoding when re-encoding
+    concatvid -a ~/Videos/raw -y                 # scan a folder, no prompts
 """
 
 from __future__ import annotations

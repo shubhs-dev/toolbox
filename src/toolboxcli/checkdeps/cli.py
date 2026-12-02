@@ -8,7 +8,12 @@ directly as JSON, so no `npm install` / node_modules is required.
 
 Usage:
     check-deps [options] [root]
+
+Examples:
+    check-deps                                   # built-in check list, current folder
+    check-deps ~/projects
     check-deps -p axios@1.14.1,0.30.4 -p plain-crypto-js
+    check-deps -p left-pad ~/projects
 """
 
 from __future__ import annotations

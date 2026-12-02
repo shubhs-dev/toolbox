@@ -47,10 +47,13 @@ Dot-folders and NAS recycle-bin/snapshot folders are never scanned.
 
 Usage:
     prunelib [options] [count] [type]
-    prunelib
+
+Examples:
+    prunelib                # the 10 biggest videos below here
     prunelib 10 size
     prunelib oldest 25
-    prunelib 20 stale -p
+    prunelib 20 stale
+    prunelib -r             # forget which files were already reviewed
 """
 
 from __future__ import annotations

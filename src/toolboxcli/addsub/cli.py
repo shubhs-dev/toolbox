@@ -6,11 +6,13 @@ Requires:
 
 Usage:
     addsub [options] <video_file> <subtitle_file> [output_file]
-    addsub movie.mkv movie.srt
+
+Examples:
+    addsub movie.mkv movie.srt                  # soft-mux, replacing movie.mkv in place
     addsub movie.mp4 movie.ass output.mp4
-    addsub -b movie.mp4 movie.srt burned.mp4
+    addsub -b movie.mp4 movie.srt burned.mp4    # burn the subtitles into the picture
     addsub -l jpn -t "Japanese" movie.mkv movie.ass
-    addsub -u movie.mkv movie.srt
+    addsub -u movie.mkv movie.srt               # write "movie - Sub.mkv" instead
 """
 
 from __future__ import annotations

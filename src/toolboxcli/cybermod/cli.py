@@ -12,9 +12,12 @@ Requires:
 
 Usage:
     cybermod [options] [archive ...]
+
+Examples:
     cybermod                          # process all zip/rar/7z in cwd
     cybermod mod1.zip mod2.rar
     cybermod -g "D:/Games/Cyberpunk 2077" mod.zip
+    cybermod -n                       # preview only
 """
 
 from __future__ import annotations
