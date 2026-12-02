@@ -1,11 +1,21 @@
 # Big-picture plan: toolbox, vidlib and repo cleanup
 
-Status: **steps 0–3 built, reviewed and cut over (2026-12-02).** clipvault v0.1.1 runs on the
-M4 against the real library; vidlib is gone from toolbox (toolbox#71). **Tailscale is deferred**
-(the owner doesn't use it yet): until then clipvault is reachable only at `localhost` on the M4,
-and cutover step 8 waits. Still open: the GitHub username (deferred; nothing waits on it). Steps 4 (tools section) and 5 (toolbox cleanup) are the
-next to plan.
+Status: **steps 0–3 built, reviewed and cut over; the follow-up cleanup is done (2026-12-02).**
+clipvault v0.1.2 (pinned to toolbox v0.2.0) runs on the M4 at `localhost`. **Step 4 (the tools
+section in the web app) is dropped** for now: not worth the effort; revisit one piece at a time if a
+need comes up. Deferred: Tailscale (cutover step 8) and the GitHub username.
 Sections marked *decided* or *agreed* are agreed with the owner; anything else is a proposal.
+
+## Cleanup after the cutover *(done 2026-12-02)*
+
+- toolbox v0.2.0 (toolbox#79): ships `py.typed`; every command's `--help` ends with `Examples:`
+  and `toolbox NAME` prints them. Every `_common` module is still used, so none were removed.
+- clipvault#14: removed the vidlib transition code (dual lock, old-name renames, `VIDLIB_*`
+  variables, `.vidlib-partial` sweep) and the Windows-only code; `.vidlib-ignore` stays honoured.
+  Out-of-range ids answer 404.
+- clipvault#15 → v0.1.2: pinned to toolbox `v0.2.0`; no pyright opt-out left.
+- On the M4: `clipvault -u`, restart it, then (with clipvault stopped) delete the library's
+  leftover `.vidlib.lock`.
 
 ## What the owner wants
 
