@@ -216,11 +216,12 @@ What still changes:
   with nothing to manage. Every device uses the Tailscale name, at home too, so
   there's no plain HTTP anywhere *(decided in step 2)*.
 
-### Repo cleanup proposal (`shubhs-dev`; nothing done yet)
+### Repo cleanup (`shubhs-dev`; done 2026-12-02)
 
 | Action | Repos |
 |---|---|
-| Keep | toolbox, firefox-extensions, party-planner, macos-ai-menu, json-merge |
+| Keep | toolbox, firefox-extensions |
+| Delete (owner's call, 2026-12-02) | `party-planner`, `macos-ai-menu`, `json-merge` |
 | Rename | `firefox-extensions` → `browser-extensions` (see below) |
 | Merge in | `hide-shorts` → `browser-extensions` (a browser extension; it becomes another folder there) |
 | New | `clipvault`: the vidlib app |
@@ -292,7 +293,6 @@ Lean, since these are personal repos:
   so the local checks cover it. No Dependabot.
 - **clipvault CI:** one macOS job; the release workflow (step 3); Playwright and the
   stale-schema check run locally.
-- **json-merge:** its `semantic-release.yml` is deleted.
 - `firefox-extensions/release.yml` stays: it's how the extensions are signed and updated.
 
 ## Proposed order
@@ -402,7 +402,7 @@ Checked 2026-12-01:
 |`algorithms`, `learning-docker`, `my-journey-with-graphql`, `learning-notes`, `simple-todo-app`|Learning and course work|Archive (read-only; reversible)|
 |`firefox-extensions`|Already multi-extension; installed copies update from its raw URL|Rename to `browser-extensions`, then release each extension with the new `update_url` (see the cleanup section)|
 |`hide-shorts`|MV3, last pushed 2022|`git subtree add` into `browser-extensions/hide-shorts/`, then archive (not delete) the old repo|
-|`json-merge`|20 open PRs, all bots (depfu 15, dependabot 5)|Keep; close the stale bot PRs (outside this plan)|
+|`json-merge`|20 open PRs, all bots (depfu 15, dependabot 5)|Deleted by the owner (2026-12-02)|
 |`inventory.html` in toolbox|Unrelated static page|Delete *(decided)*, in the 0a PR: the file, its README section and its mentions in the root doc. Git history keeps it|
 
 Order: archive first, since it's reversible; rename and merge next; deletes last, each one
@@ -419,9 +419,10 @@ more extension re-release plus a few URLs). `firefox-extensions` renamed `browse
 (the old raw `update_url` still answers through GitHub's redirect); `hide-shorts` moved in with its
 history (`git subtree`), given the gecko settings, its placeholder popup dropped, the old repo
 archived; every manifest points at the new `update_url`, and `epoch-converter` 1.0.1 /
-`video-helper` 1.1.1 / `hide-shorts` 1.1.0 are ready to sign (browser-extensions#2, #3).
-⚠️ Signing waits on the owner accepting Mozilla's updated Add-on Distribution Agreement at
-addons.mozilla.org/developers/addon/api/key, then re-running the release workflow.
+`video-helper` 1.1.1 / `hide-shorts` 1.1.0 are signed and released (browser-extensions#2, #3),
+after the owner accepted Mozilla's updated Add-on Distribution Agreement. Later the same day the
+owner deleted `party-planner`, `macos-ai-menu` and `json-merge` in the browser. Active repos:
+`toolbox`, `clipvault`, `browser-extensions`, `agent-skills`; everything else is archived.
 
 ## Step 1 in detail *(agreed 2026-12-01)*
 
