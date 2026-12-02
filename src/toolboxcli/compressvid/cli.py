@@ -9,6 +9,13 @@ After transcoding, compares the original and compressed file sizes:
 A JSON log in the output folder tracks every result so files are never
 re-processed.
 
+Presets are HandBrake preset exports (.json), selected by file name without the
+extension. Two ship with the package, hw-1080 and hw-720 (hardware-accelerated H.265);
+both keep every audio track and encode each to stereo AAC at 160 kbps, which beat
+passthrough on size (about 28% smaller on a PCM + DTS + AAC source) and avoids ffmpeg's
+weak multichannel AAC. -P/--presets-dir replaces the bundled set with your own folder
+of preset files, so copy a bundled one there first to start from it.
+
 Requires:
     HandBrakeCLI
 

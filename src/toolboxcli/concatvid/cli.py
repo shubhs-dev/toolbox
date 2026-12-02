@@ -26,6 +26,10 @@ untouched, and a part whose video already matches has only its audio re-encoded.
 original parts are trashed once the result's duration is confirmed to cover all of them
 (otherwise they're left in place with a warning).
 
+Parts where some have an audio track and others none cannot be repaired and are
+skipped with a warning. When a re-encode is needed anyway, every part is reduced to
+its primary video + audio stream so the layouts agree.
+
 Re-encoding runs on the GPU when a supported one is available — NVIDIA (NVENC), AMD
 (AMF) or Apple silicon (VideoToolbox) — and falls back to the CPU encoder otherwise.
 Override with -g/--gpu or the CONCATVID_GPU env var.

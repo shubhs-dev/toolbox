@@ -1,7 +1,8 @@
 # Toolbox
 
-A collection of CLI tools for media processing, file organization, and game modding, written
-in Python and installed as a single package with [uv](https://docs.astral.sh/uv/).
+CLI tools for media processing, file organisation and game modding, written in Python and
+installed as one package with [uv](https://docs.astral.sh/uv/). Every command becomes a real
+executable on your PATH, identically on macOS and Windows (Git Bash).
 
 The video library app that used to live here as `vidlib` is now
 [clipvault](https://github.com/shubhs-dev/clipvault), which depends on this package.
@@ -30,22 +31,21 @@ The video library app that used to live here as `vidlib` is now
 | `toolbox` | List all scripts in this repo with a brief description, or show one command's examples (`toolbox NAME`) |
 | `wallready` | Prepare a folder of images for wallpaper use: JPG, downscaled and centre-cropped to 4K |
 
----
+`toolbox NAME` shows a command's description and examples; `NAME --help` lists every option.
 
 ## Installation
 
 ### Prerequisites
 
-- **[uv](https://docs.astral.sh/uv/)** — installs every command as a real executable on your
-  PATH, running on a Python that uv downloads and manages itself. You don't need Python
-  installed separately, and upgrading the system Python (Homebrew, the Windows installer) can't
-  break the install.
-- Per-script external tools (only needed for the scripts you actually use):
+- **[uv](https://docs.astral.sh/uv/)** installs every command as an executable on your PATH,
+  running on a Python that uv downloads and manages itself, so you don't need Python installed
+  and a system Python upgrade can't break the install.
+- External tools, only for the commands you use:
 
 | Tool | Required by |
 |------|-------------|
 | `ffmpeg` | `addsub`, `concatvid`, `cutvid`, `downscalevid`, `flipvid` |
-| `ffprobe` (ships with ffmpeg) | `concatvid`, `downscalevid` |
+| `ffprobe` (ships with ffmpeg) | `concatvid`, `cutvid`, `downscalevid`, `flipvid`, `jellyname` |
 | `HandBrakeCLI` | `compressvid` |
 | `magick` (ImageMagick 7) | `convertimg`, `wallready` |
 | `7z` (7-Zip) | `cybermod` |
@@ -64,14 +64,12 @@ uv tool update-shell      # puts ~/.local/bin on your PATH; restart the shell af
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-(`winget install astral-sh.uv` works too.) The installer adds `~/.local/bin` — where both `uv`
-and the toolbox commands live — to your PATH; restart Git Bash so it picks that up. If a later
+(`winget install astral-sh.uv` works too.) The installer adds `~/.local/bin`, where `uv` and
+the toolbox commands live, to your PATH; restart Git Bash to pick that up. If a later
 `uv tool install` warns that the folder isn't on your PATH, run `uv tool update-shell` and
 restart again.
 
 ### Install
-
-The same on both platforms:
 
 ```bash
 git clone git@github.com:shubhs-dev/toolbox.git
@@ -79,25 +77,12 @@ cd toolbox
 uv tool install --managed-python -e .
 ```
 
-This gives you real commands on your PATH — identically on Windows Git Bash and macOS. No
-symlinking, no manual `PATH` exports. `--managed-python` makes uv use its own Python (it
-downloads one the first time), never the system's.
-
-### Moving from pipx
-
-If you installed with pipx before, remove that install first so the two don't fight over the
-same command names:
-
-```bash
-pipx uninstall shubhs-toolbox
-uv tool install --managed-python -e .
-```
+`--managed-python` makes uv use its own Python (downloaded the first time), never the system's.
 
 ### Upgrading
 
-Since the install is editable (`-e`), pulling new commits (`git pull`) is enough — changes
-under `src/toolboxcli/` take effect immediately. If `pyproject.toml` itself changes (new
-dependency, new script), re-run:
+The install is editable (`-e`), so `git pull` is enough: changes under `src/toolboxcli/` take
+effect immediately. When `pyproject.toml` changes (a new dependency or script), re-run:
 
 ```bash
 uv tool install --managed-python -e . --reinstall
@@ -109,689 +94,59 @@ uv tool install --managed-python -e . --reinstall
 uv tool uninstall shubhs-toolbox
 ```
 
----
+## Notes by command
 
-## Usage
-
-Every command supports `-h`/`--help` for full usage, and every flag has both a short and long
-form.
-
-### addsub
-
-Merge a subtitle file into a video using **ffmpeg**.
-
-```bash
-addsub movie.mkv movie.srt                          # soft-mux (default), update in place
-addsub movie.mp4 movie.ass output.mp4                # soft-mux to a new file
-addsub -b movie.mp4 movie.srt burned.mp4             # hard-burn (not reversible)
-addsub -l jpn -t "Japanese" movie.mkv movie.ass      # custom language/title
-addsub -u movie.mkv movie.srt                        # write "movie - Sub.mkv" instead of in-place
-```
-
-| Flag | Description |
-|------|-------------|
-| `-s, --soft` | Mux subtitles as a selectable stream (default) |
-| `-b, --hard` | Burn subtitles into the video (not reversible) |
-| `-l, --lang LANG` | Language code for the subtitle track (default: `eng`) |
-| `-t, --title TITLE` | Title for the subtitle track (default: subtitle filename) |
-| `-u, --suffix` | Append ` - Sub` to the output filename instead of updating in place (ignored if an output file is given) |
-| `-k, --keep` | Keep the original video file (default: trash it when output differs from the original) |
-
-The subtitle file is always trashed after a successful merge; the original video is also
-trashed (unless `-k`/`--keep`) whenever the output is a separate file from the input.
-
----
-
-### autosub
-
-Auto-match subtitle files to videos in the current directory by episode code, then run
-`addsub -u` for each match.
-
-**Requires:** `addsub` (on PATH)
-
-The episode code is the 2nd `' - '`-separated segment of the filename (e.g.
-`Show - S01E01 - Title.mkv` → `S01E01`). Video files are snapshotted upfront so files created
-by `addsub` are not re-processed.
-
-```bash
-autosub       # prompt for confirmation before each match
-autosub -y    # skip all confirmation prompts
-```
-
-| Flag | Description |
-|------|-------------|
-| `-y, --yes` | Skip confirmation prompts and run `addsub` for all matches |
-
----
-
-### check-deps
-
-Scan subdirectories of `root` for specific npm package versions, by reading each
-`package-lock.json` directly (no `npm install` required).
-
-```bash
-check-deps                                    # scan cwd's subdirectories
-check-deps ~/projects
-check-deps -p axios@1.14.1,0.30.4 -p plain-crypto-js
-```
-
-| Flag | Description |
-|------|-------------|
-| `-p, --package NAME[@VER1,VER2,...]` | Check for a package, optionally at specific versions (repeatable). Overrides the built-in default check list. |
-
----
+What `--help` doesn't cover: setup outside the command, and what gets trashed or kept.
 
 ### compressvid
 
-Watch a folder for video files and transcode them with **HandBrake**, keeping whichever copy
-is smaller.
+Presets are HandBrake preset exports in `src/toolboxcli/compressvid/data/handbrake-presets/`:
+`hw-1080` (default) and `hw-720`, hardware-accelerated H.265, shared with clipvault. To add
+one, export it from HandBrake as JSON; its file name without `.json` is the name for `-p`.
+`-P DIR` replaces the bundled set with your own folder, so copy the bundled files there first.
 
-```bash
-compressvid                          # watch cwd, default preset
-compressvid -p hw-1080 ~/Videos      # explicit preset & folder
-compressvid -O                       # process existing files once and exit
-compressvid -l                       # show available presets
-compressvid -f                       # copy the original into the output folder when it's smaller
-```
+### concatvid, downscalevid
 
-| Flag | Description |
-|------|-------------|
-| `-p, --preset NAME` | Preset stem (default: `hw-1080`) |
-| `-o, --output DIR` | Sub-folder for transcoded results (default: `compressed`) |
-| `-j, --workers N` | Number of parallel transcodes (default: `3`) |
-| `-t, --interval SECS` | Seconds between folder scans (default: `10`) |
-| `-O, --once` | Process existing files and exit (no continuous watch) |
-| `-l, --list-presets` | Show available HandBrake presets and exit |
-| `-P, --presets-dir DIR` | Use a custom presets directory instead of the bundled one |
-| `-f, --copy-original` | Copy the original file to the output folder when it's smaller than the compressed version |
-
-Presets ship inside the installed package (`hw-1080`, `hw-720` — hardware-accelerated H.265).
-Use `-P` to point at your own directory of preset `.json` files instead.
-
-**Audio:** both presets keep *every* audio track and encode each to stereo AAC at 160 kbps.
-Surround is downmixed rather than kept as 5.1 — measured, that's the better trade, since
-ffmpeg's AAC encoder handles multichannel poorly. Passthrough was measured ~28% larger on a
-PCM + DTS + AAC source. These presets are shared with [clipvault](https://github.com/shubhs-dev/clipvault).
-
----
-
-### concatvid
-
-Join videos end to end using **ffmpeg**'s concat demuxer with `-c copy` — no re-encoding,
-unless the parts don't match each other. List the videos yourself, in order, or let `-a` find
-numbered parts in a folder.
-
-```bash
-concatvid a.mp4 b.mp4 c.mp4                  # join in this order → a.concat.mp4
-concatvid "Day 1.mp4" "Day 2.mp4" -o Holiday # → Holiday.mp4, next to Day 1.mp4
-concatvid a.mp4 b.mp4 -o ~/out/joined.mkv    # explicit path and container
-concatvid a.mp4 b.mp4 -o Holiday -f          # replace an existing Holiday.mp4
-concatvid -a                                 # scan the current folder for parts
-concatvid -a ~/Videos/raw -y                 # scan a folder, no prompts
-concatvid -a ~/Videos/raw -n                 # preview groups without joining
-concatvid -g cpu a.mp4 b.mp4                 # force software encoding when re-encoding
-```
-
-| Flag | Description |
-|------|-------------|
-| `VIDEO ...` | Videos to join, in the order given |
-| `-o, --output NAME` | Name of the joined video. A bare name goes next to the first part; with no video extension, the first part's is added. Default: the parts' shared base name |
-| `-f, --force` | Replace an existing `-o` file (the old one goes to the Trash) |
-| `-a, --auto [DIR]` | Instead of a list, scan `DIR` (default: `.`) for numbered parts and join every group |
-| `-y, --yes` | Skip confirmation prompts |
-| `-n, --dry-run` | Show what would be joined, and into what, without doing it |
-| `-g, --gpu` | Encoder to use when parts need re-encoding: `auto` (default), `nvidia`, `amd`, `apple`, `cpu`. Env: `CONCATVID_GPU` |
-
-**Listing videos** joins exactly those files in exactly that order — names don't need to match
-or carry numbers. Without `-o` the result is named after the parts' shared base name
-(`Movie 1.mp4` + `Movie 2.mp4` → `Movie.mp4`), or `<first>.concat` when there isn't one, and
-never over an existing file. The output can never be one of the parts.
-
-**`-a/--auto`** groups files by a common base name with a trailing sequence marker —
-`Movie 1.mp4`/`Movie 2.mp4`, `Movie_pt1.mkv`/`Movie_pt2.mkv`, `Movie (01).mp4`/`Movie (02).mp4`,
-etc. — and joins each group in sequence order. Files with no marker, or whose marker has no
-siblings sharing the same base name and extension, are left untouched. Each output is named
-after the shared base name (falling back to `<base>.concat<ext>`, `<base>.concat2<ext>`, … on a
-collision — an existing file is never overwritten).
-
-Either way, every video, audio and subtitle track is kept, and the original part files are trashed only once the output's duration is confirmed
-to cover all of them; ffmpeg reports success even when it silently skipped an unreadable or
-truncated part, so otherwise they're left in place with a warning.
-
-Before joining, the parts are checked via **ffprobe** for stream-copy compatibility —
-resolution, video codec, pixel format, audio codec, sample rate, channel count, and the
-number and format of any further audio/subtitle tracks (cover art is ignored). Parts that
-disagree are normalized to the group's dominant format first, after a prompt (auto-accepted
-with `-y`):
-
-- The **smallest** resolution in the group wins, so parts are only ever downscaled.
-- Every other property is a majority vote across the parts; codecs with no available encoder
-  fall back to H.264 / AAC.
-- Parts already in the target format are left alone, and a part whose video already matches
-  gets `-c:v copy` — so a group differing only in, say, channel count never has its video
-  re-encoded.
-- Normalized copies are temporary; only the originals get trashed.
-
-Re-encoding runs on the GPU when one is available (NVENC / AMF / VideoToolbox), falling back
-to the CPU encoder — same probing and auto-retry behavior as [`downscalevid`](#downscalevid).
-
-One case still can't be repaired automatically: a group where some parts have an audio track
-and others have none. Those are skipped with a warning. Where parts carry extra streams
-(subtitles, secondary audio) *and* a re-encode is needed anyway, every part is normalized down
-to its primary video + audio stream so the stream layouts agree.
-
----
-
-### convertimg
-
-Batch-convert all images in the current folder to a target format using **ImageMagick**.
-
-**Requires:** `magick` (ImageMagick 7)
-
-```bash
-convertimg webp
-convertimg -q 90 jpg
-convertimg -f png jpg          # only PNGs → JPG
-convertimg -f png -f webp jpg  # PNGs and WebPs → JPG
-convertimg -k png
-convertimg -n avif
-```
-
-| Flag | Description |
-|------|-------------|
-| `<format>` | Target format extension (e.g. `jpg`, `png`, `webp`, `avif`, `tiff`) |
-| `-f, --from EXT` | Only convert images with this extension; repeatable (default: all image types) |
-| `-q, --quality N` | Compression quality 1-100 (default: `85`; only for lossy formats) |
-| `-b, --background COLOR` | Fill colour for transparent areas when the target has no alpha, e.g. `jpg` (default: `white`) |
-| `-k, --keep` | Keep original files (default: trash them after successful conversion) |
-| `-n, --dry-run` | Show what would be converted without doing anything |
-
----
-
-### cutvid
-
-Trim a video to a start/end time using **ffmpeg**.
-
-```bash
-cutvid -s 00:01:30 -e 00:05:00 movie.mkv        # cut from 1:30 to 5:00
-cutvid -s 90 -d 120 movie.mp4 clip.mp4           # 2-minute clip starting at 1:30
-cutvid -s 00:01:30 movie.mkv                     # trim start, keep to end
-cutvid -e 00:05:00 movie.mkv                     # keep from beginning to 5:00
-cutvid -s 1:30 -e 5:00 -r movie.mkv clip.mkv     # re-encode for frame accuracy
-cutvid -s 1:30 -e 5:00 -f movie.mkv clip.mkv     # replace an existing clip.mkv
-cutvid -s 1m30s -e 1.05.00 movie.mkv             # unit suffixes and dotted HH.MM.SS work too
-```
-
-| Flag | Description |
-|------|-------------|
-| `-s, --start TIME` | Start time (default: beginning). Accepts seconds, `MM:SS`, `HH:MM:SS`, `HH.MM.SS` or `1h02m03s` |
-| `-e, --end TIME` | End time (default: end of file). Accepts seconds, `MM:SS`, `HH:MM:SS`, `HH.MM.SS` or `1h02m03s` |
-| `-d, --duration DUR` | Duration of the cut instead of end time (same formats as `--start`) |
-| `-r, --reencode` | Re-encode output (slower, frame-accurate). Default: stream-copy |
-| `-f, --force` | Replace the output file if it exists (the old one is moved to the Trash) |
-
-Times accept:
-
-| Format | Example | Meaning |
-|--------|---------|---------|
-| `SS` | `90`, `90.25` | seconds |
-| `MM:SS` | `1:30`, `1:30.5` | minutes and seconds |
-| `HH:MM:SS` | `1:02:03`, `1:02:03.5` | hours, minutes and seconds |
-| `HH.MM.SS` | `1.02.03` | same, with dots — only with all three fields, since a single dot is a decimal point (`1.30` is 1.3 seconds) |
-| unit suffixes | `45s`, `1m30s`, `2h`, `1h02m03.5s` | any combination of `h`/`m`/`s`; a trailing bare number is the next unit down (`1h30` = 1h30m, `1m30` = 1m30s) |
-
-The suffix form is the same style as the auto-derived output filename, so a time can be copied
-straight out of one. Anything else is rejected up front, as is a start past the end of the
-video. Every video, audio and subtitle
-track is kept, along with chapters and (for MKV output) attachments such as subtitle fonts.
-Cutting into a different container converts text subtitles to one it supports; image
-subtitles MP4 can't hold are dropped with a warning.
-
-Stream-copy mode (default) is near-instant but can only start on a keyframe. MKV output
-starts at the last keyframe at or before the requested time, and cutvid warns you how much
-earlier that is. MP4/MOV output keeps the same lead-in but hides it with an edit list, so it
-plays from the exact requested time. Use `-r`/`--reencode` for a frame-accurate start in any
-container.
-
-The output is written to a temp file and only moved into place once ffmpeg succeeds. It can
-never be the input file (however the path is spelled), and an existing file is only replaced
-with `-f`. Output filename is auto-derived as `<stem>.cut.<start>-<end>.<ext>` if not given,
-e.g. `movie.cut.1m30s-5m00s.mkv`.
-
----
-
-### flipvid
-
-Flip a video horizontally or vertically using **ffmpeg**.
-
-```bash
-flipvid -x movie.mp4                 # flip horizontally (mirror)
-flipvid -y movie.mp4                 # flip vertically (upside down)
-flipvid -x -y movie.mp4 out.mp4      # flip both axes
-flipvid -x -q 20 movie.mp4           # custom encode quality
-flipvid -x -f movie.mp4 out.mp4      # replace an existing out.mp4
-```
-
-| Flag | Description |
-|------|-------------|
-| `-x, --horizontal` | Flip horizontally (mirror left-right) |
-| `-y, --vertical` | Flip vertically (upside down) |
-| `-q, --quality CRF` | x264 CRF quality, lower is better (default: `18`) |
-| `-f, --force` | Replace the output file if it exists (the old one is moved to the Trash) |
-
-Flipping re-encodes the video stream (filters can't stream-copy); audio is always
-stream-copied unchanged. Every audio and subtitle track is kept, along with chapters and (for
-MKV output) attachments. The output is written to a temp file and only moved into place once
-ffmpeg succeeds; it can never be the input file, and an existing file is only replaced with
-`-f`. Output filename is auto-derived as `<stem>.flip.<h|v|hv>.<ext>` if not given.
-
----
+Set `CONCATVID_GPU` / `DOWNSCALEVID_GPU` to `auto`, `nvidia`, `amd`, `apple` or `cpu` to pick
+the encoder without passing `-g` each time. Originals are trashed (never deleted outright),
+and an existing output is never overwritten without `-f` / `-o`.
 
 ### cybermod
 
-Automatically install Cyberpunk 2077 mods from zip/rar/7z archives.
+Set `CYBERMOD_GAME_DIR` in your shell profile to your Cyberpunk 2077 folder. Without it or
+`-g`, a default Steam path on `D:` is used.
 
-**Requires:** `7z` (7-Zip)
+### kavitaname and mergemanga
 
-```bash
-cd /path/to/mod/downloads
-cybermod                              # process all archives in cwd
-cybermod mod1.zip mod2.rar mod3.7z    # install specific archives
-cybermod -g "D:/Games/Cyberpunk 2077" mod.zip
-```
-
-| Flag | Description |
-|------|-------------|
-| `-g, --game-dir DIR` | Cyberpunk 2077 install directory (env: `CYBERMOD_GAME_DIR`) |
-| `-y, --yes` | Skip confirmation prompts |
-| `-n, --dry-run` | Preview actions without installing |
-
-Set `CYBERMOD_GAME_DIR` in your shell profile once instead of passing `-g` every time.
-Recognizes mod roots up to 2 levels deep inside extracted archives (looking for `archive`,
-`bin`, `engine`, `r6`, `red4ext`, `mods`, or `tools` folders). Loose `.archive` files with no
-recognizable structure are routed to `archive/pc/mod/` automatically. Shows an overwrite
-preview before each install and sends processed archives to Trash.
-
----
-
-### downscalevid
-
-Reduce a video's resolution using **ffmpeg**, encoding on the GPU when one is available.
-Preserves aspect ratio unless an explicit `WIDTHxHEIGHT` is given; never upscales unless
-forced.
-
-```bash
-downscalevid movie.mkv -r 1440p
-downscalevid -r 1920x1080 movie.mkv movie.1080p.mkv
-downscalevid movie.mkv -r 720 -c h265
-downscalevid movie.mkv -r 1440p -g cpu   # force software encoding
-downscalevid movie.mkv -r 1440p -f       # allow upscaling too
-downscalevid -r 720 -o movie.mkv out.mkv # replace an existing out.mkv
-```
-
-| Flag | Description |
-|------|-------------|
-| `-r, --resolution RES` | Target resolution: preset (`8k`, `4k`/`2160p`, `1440p`, `1080p`, `720p`, `480p`, `360p`), a height, or `WIDTHxHEIGHT` |
-| `-c, --codec {h264,h265}` | Video codec to re-encode with (default: `h264`) |
-| `-g, --gpu {auto,amd,apple,nvidia,cpu}` | Which encoder to use (default: `auto`). Env: `DOWNSCALEVID_GPU` |
-| `-f, --force` | Allow upscaling (default: refuse and skip) |
-| `-o, --overwrite` | Replace the output file if it exists (the old one is moved to the Trash) |
-
-Re-encodes the video stream (resolution changes can't stream-copy); audio is always
-stream-copied unchanged. Every audio and subtitle track is kept, along with chapters and (for
-MKV output) attachments. Output filename is auto-derived as `<stem>.<resolution>.<ext>` if
-not given. The output is written to a temp file and only moved into place once ffmpeg
-succeeds; it can never be the input file, and an existing file is only replaced with
-`-o/--overwrite` (the old one goes to the Trash).
-
-**GPU acceleration.** With `-g auto` (the default) the first working hardware encoder is
-used, in platform preference order — **Apple VideoToolbox** on macOS, **NVIDIA NVENC** then
-**AMD AMF** elsewhere — falling back to the CPU encoder (`libx264`/`libx265`) when none is
-usable. Availability is confirmed by encoding a throwaway frame, since `ffmpeg -encoders`
-lists encoders the build was compiled with whether or not the hardware is present; on Intel
-Macs this correctly rejects VideoToolbox, which has no constant-quality mode there. If an
-auto-selected GPU then fails on the actual input, the encode is retried once on the CPU. Ask
-for a vendor explicitly (`-g nvidia`) and it's used or the run fails — no silent fallback.
-Only encoding is offloaded; decoding and scaling stay on the CPU. Hardware encoders are much
-faster but not bit-for-bit equal to `libx264` at the same nominal quality — use `-g cpu` when
-size/quality matters more than time.
-
----
-
-### finddupes
-
-Find duplicate filenames across a directory tree.
-
-```bash
-finddupes
-finddupes ~/Documents
-finddupes -c -i /path/to/dir
-```
-
-| Flag | Description |
-|------|-------------|
-| `-c, --count` | Sort results by duplicate count (highest first) |
-| `-i, --ignore-case` | Case-insensitive filename comparison |
-
----
-
-### flatten
-
-Recursively move all files from subdirectories up into the current directory. Empty
-subdirectories are removed afterwards.
-
-```bash
-flatten
-flatten --yes
-flatten --dry-run
-```
-
-| Flag | Description |
-|------|-------------|
-| `-y, --yes` | Replace all conflicting files without prompting |
-| `-n, --dry-run` | Show what would be moved without making changes |
-
-When a filename conflict occurs (and `-y` is not set), you're prompted with size,
-modification date, and path info for both files (`[y/n/a]`, where `a` replaces all subsequent
-conflicts).
-
----
-
-### jellyname
-
-Rename and organize media files for Jellyfin compatibility. Scans the top level of a directory
-for video files, parses each filename for title/year/season/episode/media-info tags, then
-renames and moves each file into a Jellyfin-compatible folder structure.
-
-```bash
-jellyname
-jellyname ~/Downloads/movies
-jellyname --dry-run /mnt/media/shows
-```
-
-| Flag | Description |
-|------|-------------|
-| `-n, --dry-run` | Preview what would be renamed without moving any files |
-
-Output structure:
-- Movies: `Movie Name (Year) [tags] - 1080p.mkv`
-- TV/Anime: `Show Name/Season 01/Show Name S01E01 [tags] - 720p.mkv`
-
-Resolution is preserved as a Jellyfin version-label suffix (` - 1080p`), since that's the only
-tag Jellyfin itself understands for sorting multiple versions of the same title. Other detected
-media info is preserved in a bracketed suffix instead of being discarded:
-
-- **Source/edition**: BluRay, WEB-DL, REMUX, IMAX, PROPER, REPACK, EXTENDED, etc.
-- **Video codec/bit-depth**: x264, x265, HEVC, 10bit, etc.
-- **HDR/Dolby Vision variant**: HDR10, HDR10+, Dolby Vision, HDR, SDR
-- **Audio codec**: Atmos, TrueHD, DTS, DDP5.1, etc.
-
-e.g. `Dune Part Two (2024) [BluRay IMAX x265 HDR10 DDP5.1 Atmos] - 2160p.mkv`. Unrecognized
-tokens (release-group names, hashes, fansub tags) are still dropped, and multi-episode files
-(`S01E01-E02`) are supported. Characters illegal in Jellyfin paths (`< > : " / \ | ? *`) are
-removed.
-
----
-
-### kavitaname
-
-Rename manga/manhwa/book files for Kavita server compatibility.
-
-```bash
-kavitaname manga                                    # current folder is the series
-kavitaname -s "One Piece" -m volumes.json manga
-kavitaname -n manhwa ~/manga/Solo\ Leveling         # preview only
-kavitaname -r manga ~/manga                         # every subfolder, one run
-kavitaname book ~/novels/Overlord
-```
-
-| Argument/Flag | Description |
-|----------------|-------------|
-| `type` | Content type: `manga`, `manhwa`, or `book` |
-| `directory` | Series folder to process (default: current directory) |
-| `-s, --series` | Series name override |
-| `-S, --series-from` | Where to take the series name from: `folder` (default), `comicinfo`, `filename` |
-| `-m, --volume-map` | Chapter-to-volume map file (JSON or pipe-delimited) |
-| `-r, --recursive` | Treat each immediate subfolder as its own series |
-| `-C, --no-comicinfo` | Don't read `ComicInfo.xml` from inside archives |
-| `-n, --dry-run` | Preview renames without making any changes |
-
-Filenames do **not** have to already look like `Chapter 12.cbz` — scanlator releases are
-parsed directly, with release groups, hashes and `(Digital)`-style tags dropped:
-
-| Input | Output |
-|-------|--------|
-| `[Hidoi]_Amaenaideyo_MS_vol01_chp02.rar` | `Amaenaideyo MS c002 (v01).rar` |
-| `Series - Vol. 04 Ch. 054.5.cbz` | `Series c054.5 (v04).cbz` |
-| `Series 018.5 (2019) (Digital).cbz` | `Series c018.5.cbz` |
-| `Series_v11_c90-98.zip` | `Series c090-098 (v11).zip` |
-| `Series - Side Story.cbz` | `Specials/Series SP01 - Side Story.cbz` |
-
-Output format:
-- Chapter + volume: `{Series} c{ch:03d} (v{vol:02d}).cbz` → e.g. `One Piece c001 (v01).cbz`
-- Chapter only: `{Series} c{ch:03d}.cbz` → e.g. `Solo Leveling c001.cbz`
-- Whole volume: `{Series} v{vol:02d}.cbz`
-- Prologue: `{Series} c000.N.cbz`
-- Special: `Specials/{Series} SP{NN} - {Title}.cbz`
-
-Specials are detected the way Kavita detects them: an existing `SP##` marker always wins, and
-a keyword (Omake, Extra, Side Story, One-Shot, TPB, …) only counts when the filename carries
-no volume or chapter number — so `v20 c171-180 Omake` stays a chapter. A trailing keyword on a
-numbered file is kept as a descriptor (`One Piece v01 - Omake.cbz`) rather than dropped, so it
-can't collide with the real volume archive.
-
-For `.cbz`/`.zip` archives, `ComicInfo.xml` inside the archive is read as a fallback and fills
-in only what the filename left out (Series, Volume, Number, Title, and a `Format` that marks
-the file special). Values parsed from the filename are never overridden. `.cbr`/`.rar` are RAR
-archives and are skipped for this — no extra dependency — but their filenames are still parsed.
-
-The volume map (`-m`) accepts two auto-detected formats: JSON, as in
-[`mergemanga`'s bundled data](src/toolboxcli/mergemanga/data/volume_map.json)
-(`[{"volume": 1, "start": 1, "end": 8}, …]`), and the legacy pipe-delimited form
-(`vol|first_chapter|last_chapter|Title`, with `#` comments). It only ever fills a gap — a
-volume stated in the filename or in `ComicInfo.xml` wins. Chapters absent from the map are
-named without volume info rather than skipped.
-
-Cover images (`cover.jpg`, `folder.png`, `!cover.*`) and OS junk files are left alone.
-
----
-
-### mergemanga
-
-Merge individual One Piece chapter CBZ files into volume CBZ files with proper metadata.
-Uses the stdlib `zipfile` module directly — no external archiving tool required.
-
-```bash
-mergemanga                          # merge chapters in cwd, output to ./Volumes
-mergemanga /path/to/chapters /path/to/output
-mergemanga --dry-run
-```
-
-| Flag | Description |
-|------|-------------|
-| `-n, --dry-run` | Preview which volumes would be built, without writing anything |
-
-Chapter files must be named `Chapter N.cbz` (e.g., `Chapter 1.cbz`, `Chapter 42.cbz`). Includes
-a built-in volume map covering volumes 1–115 with official English titles.
-
----
+`mergemanga` bundles a volume map for One Piece volumes 1-115
+([`volume_map.json`](src/toolboxcli/mergemanga/data/volume_map.json)). `kavitaname -m` takes
+that JSON format (`[{"volume": 1, "start": 1, "end": 8, "title": "..."}, ...]`) or the older
+pipe-delimited one (`vol|first_chapter|last_chapter|Title`, with `#` comments), auto-detected.
+The map only fills a gap: a volume stated in the filename or `ComicInfo.xml` wins.
 
 ### prunelib
 
-Free up space in a media library without buying another disk. Run it from the library root:
-it ranks the videos below the current directory and lists the top few for you to review,
-open and delete.
+Deleting a video also deletes its sidecars (subtitles, `.nfo`, artwork, `.trickplay`). It goes
+to the Recycle Bin/Trash unless `-p`, so empty that to free space. Reviewed files are recorded
+in `.prunelib-history.json` in the directory you ran it from. `stale` relies on last-access
+times, which Windows disables on large NTFS volumes.
 
-```bash
-prunelib              # 10 biggest videos
-prunelib 10 size
-prunelib oldest 25    # count and type in either order
-prunelib 20 stale -p
-```
+### wallready, convertimg
 
-| Type | Ranks by |
-|------|----------|
-| `size` | Biggest first (default) |
-| `oldest` | Oldest modified date first |
-| `stale` | Least recently opened first (last-access time). Unreliable where the drive doesn't record access times (Windows turns that off on large NTFS volumes); prunelib warns when it looks that way |
-
-| Flag | Description |
-|------|-------------|
-| `-a, --all-files` | Rank every file, not just videos |
-| `-p, --permanent` | Delete outright instead of moving to the Recycle Bin/Trash (you type the item count to confirm) |
-| `-r, --reset-history` | Forget which files were already reviewed in this directory |
-
-At the prompt, type row numbers or ranges (`1 3 5-7`) to toggle them, `a`/`n` to select
-all/none, `o 3` to open row 3 in your default player, `d` to delete the selection and `q` to
-finish. Before anything is deleted you see the full list and confirm it.
-
-Deleting a video also removes its sidecars: subtitles, `.nfo`, artwork and `.trickplay`
-named after it. A folder left holding only Jellyfin metadata, artwork or subtitles is removed
-too, so a finished show goes entirely once its last episode does. Files go to the Recycle
-Bin/Trash by default, so empty it to actually free the space. On a network share there may be
-no Recycle Bin, in which case the server's own recycle folder (Synology `#recycle`) is used or
-the file is deleted outright.
-
-Files you were shown and kept are recorded in `.prunelib-history.json` in the directory you ran
-it from and skipped next time, so each run moves on to new suggestions. A file comes back if
-its size or modified date changes, for example after `clipvault` re-encodes it. History is
-saved when you finish with `q`; Ctrl+C leaves it untouched. Dot-folders and NAS
-recycle-bin/snapshot folders (`#recycle`, `@Recycle`, `$RECYCLE.BIN`, `@eaDir`) are never
-scanned.
-
----
-
-### sortmedia
-
-Move video files into folders based on the camelCase type tag in each filename.
-
-```bash
-sortmedia
-sortmedia ~/Videos/LocationA
-```
-
-For each video file in the current directory, the last `' '`/`_`/`-`/`.`-separated segment of
-the filename stem is treated as a camelCase type identifier (e.g. `elephantHerd` →
-`elephant Herd`, `ATCRecording` → `ATC Recording`). The base folder ("Location A" — passed as
-an argument, or prompted for interactively) is searched recursively for a matching subfolder
-(case-insensitive); if found, the video is moved there, otherwise you're prompted `[y/N]` to
-create it.
-
----
-
-### toolbox
-
-List all scripts in this repo with a brief description of each. With a command name, show
-just that command's description and examples (`NAME --help` has the full option list).
-
-```bash
-toolbox
-toolbox compressvid     # description + example invocations
-toolbox check-deps
-```
-
----
-
-### wallready
-
-Prepare every image in a folder for use as a wallpaper, using **ImageMagick**.
-
-**Requires:** `magick` (ImageMagick 7)
-
-```bash
-wallready                      # prepare the current folder for 4K
-wallready ~/Pictures/walls     # ...or another folder
-wallready "arc raiders"        # ...and rename everything arc-raiders-<id>.jpg
-wallready -p "arc raiders" ~/Pictures/walls
-wallready -n                   # dry run — show the plan, change nothing
-wallready -s 1440p             # target 2560x1440 instead of 4K
-wallready -s 3440x1440         # or any WIDTHxHEIGHT
-wallready -q 95 -S             # higher JPEG quality, strip metadata
-wallready -k                   # move originals into originals/ instead of trashing
-```
-
-| Flag | Description |
-|------|-------------|
-| `[directory\|prefix]` | A folder of images to prepare (default: the current directory), or — when it doesn't name one — a prefix to rename every image after, as `<prefix>-<id>` |
-| `-p, --prefix NAME` | Rename every image `<prefix>-<id>`, keeping the id its download name carried and generating one when it carried none |
-| `-s, --size SIZE` | Target size: a preset (`8k`, `5k`, `4k`, `2160p`, `1440p`, `1080p`, `ultrawide`) or `WIDTHxHEIGHT` (default: `4k`) |
-| `-q, --quality N` | JPEG quality 1-100 (default: `92`) |
-| `-b, --background COLOR` | Fill colour for transparent areas, which JPEG can't store (default: `white`) |
-| `-k, --keep` | Move originals into `originals/` instead of the Trash |
-| `-S, --strip` | Strip metadata (EXIF, colour profiles) from the finished wallpapers |
-| `-f, --force` | Replace an existing `.jpg` of the same name (it goes to the Trash) |
-| `-n, --dry-run` | Show what would happen without changing anything |
-
-Every image becomes a JPG at the target size — 3840x2160 by default:
-
-| Source | What happens |
-|--------|--------------|
-| Bigger than the target | Scaled down until it just *covers* the target, then centre-cropped to it |
-| Exactly the target size | Re-encoded to JPG, or left alone if it already is one |
-| Stored sideways under an EXIF tag | Re-encoded even at the target size, so the rotation is baked in |
-| Portrait (landscape target) | Moved untouched into `portrait/` |
-| Smaller on either axis | Moved untouched into `too-small/` |
-
-"Covers, then crops" is the difference between a wallpaper and a zoomed-in slice of one: a
-6000x4000 photo is scaled to 3840x2560 and loses 16% off its height, rather than having a
-3840x2160 rectangle cut out of its middle at full resolution. A 16:9 source crops nothing, so
-it's a pure downscale. Nothing is ever upscaled — an image short of the target on either axis
-is set aside instead, since a stretched wallpaper is worse than no wallpaper, and a portrait
-photo is set aside separately because no crop of it fills a wide screen.
-
-EXIF orientation is applied *before* anything is measured or cropped (otherwise a portrait
-phone photo measures as landscape and gets cropped along the wrong axis), and a file that only
-reaches the target size *once rotated* is re-encoded rather than skipped, so viewers that
-ignore the orientation tag still see it the right way up, transparency is
-flattened onto `--background`, CMYK and wide-gamut sources are converted to sRGB, and animated
-GIF/WebP files contribute their first frame. Each original goes to the Trash once its wallpaper
-has been written successfully, `-k/--keep` moves it into `originals/` instead, and the encode
-lands via a temp file so an interrupted run can't leave a half-written JPG where the original
-used to be. Subfolders aren't scanned, so re-running on the same folder won't re-process
-what's already been set aside.
-
-#### Renaming a batch
-
-Wallpapers come off a site named after the site: `1402962.jpg`, `wallhaven-e204cm.jpg`. Give
-`wallready` a prefix and each one is renamed after what's actually in it, keeping the id so
-the file stays traceable back to where it came from:
-
-| Downloaded as | `wallready "arc raiders"` |
-|---------------|---------------------------|
-| `1402962.jpg` | `arc-raiders-1402962.jpg` |
-| `wallhaven-e204cm.jpg` | `arc-raiders-e204cm.jpg` |
-| `pexels-photo-1402962.jpg` | `arc-raiders-1402962.jpg` |
-| `cool space shot.png` | `arc-raiders-blrkdg.jpg` |
-| `arc-raiders-e204cm.jpg` | `arc-raiders-e204cm.jpg` |
-
-The id is whatever the name already carried — a run of digits, or a letters-and-digits token
-like `e204cm` — which is also how the site's own name drops out without `wallready` keeping a
-list of sites. A name with nothing identifiable in it (`cool space shot`) gets a fresh random
-id instead, and a name that's already `<prefix>-<id>` keeps it, so re-running the same
-command doesn't stack prefixes or renumber anything. Resolution tokens (`1920x1080`, `4k`)
-never count as the id, and two files that land on the same name get `-2`, `-3` appended
-rather than overwriting each other.
-
-The lone argument is the folder when it names one and the prefix otherwise, so
-`wallready ~/Pictures/walls` still works unchanged — use `-p/--prefix` to pass both at once,
-or to force a prefix that happens to share its name with a real folder. Images set aside into
-`portrait/` or `too-small/` are renamed too; the originals keep their download name.
-
----
+Both need ImageMagick 7 (`magick`). `wallready` never upscales: images too small go to
+`too-small/`, portraits to `portrait/`, both untouched.
 
 ## Development
 
-The install is editable, so changes under `src/toolboxcli/` take effect immediately without
-reinstalling. During development you can also run a script directly without going through the
-installed entry point:
+The install is editable, so source edits take effect without reinstalling. To run from the
+project's venv:
 
 ```bash
-python -m toolboxcli.finddupes.cli --help
+uv run python -m toolboxcli.finddupes.cli --help
+uv run ruff check src tests && uv run pyright && uv run pytest
 ```
 
-Shared code (console output, trash, confirmation prompts, progress bars, size formatting,
-ffprobe and HandBrake helpers, encoder selection, tool presence checks) lives in
-`src/toolboxcli/_common/` and is reused across scripts — see [AGENTS.md](AGENTS.md) for the
+Shared code lives in `src/toolboxcli/_common/`. See [AGENTS.md](AGENTS.md) for the
 architecture and conventions.
 
 ## License
