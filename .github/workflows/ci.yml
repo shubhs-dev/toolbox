@@ -70,6 +70,7 @@ jobs:
           steps.update.outputs.update-type == 'version-update:semver-patch'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.html_url }}
+          PR: ${{ github.event.pull_request.number }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: gh pr merge --merge --match-head-commit "$HEAD" "$PR"
+        # GitHub's delete-on-merge setting skips merges made with this token.
+        run: gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --merge --delete-branch --match-head-commit "$HEAD"
