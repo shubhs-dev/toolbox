@@ -290,7 +290,8 @@ Lean, since these are personal repos:
   CI on `main` is the safety net, and a red `main` is fixed forward straight away.
 - **toolbox CI:** a PR runs ruff + pyright and pytest on Windows × 3.14; `main` runs pytest on
   Ubuntu (HandBrake) and Windows × 3.11 and 3.14. No macOS runner: development happens on a Mac,
-  so the local checks cover it. No Dependabot.
+  so the local checks cover it. Dependabot monthly, CI merging its minor and patch PRs
+  *(decided 2026-12-17)*.
 - **clipvault CI:** one macOS job; the release workflow (step 3); Playwright and the
   stale-schema check run locally.
 - `firefox-extensions/release.yml` stays: it's how the extensions are signed and updated.
