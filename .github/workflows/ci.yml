@@ -48,3 +48,28 @@ jobs:
 
       - run: uv sync --locked
       - run: uv run pytest
+
+  merge-dependabot:
+    name: merge Dependabot minor and patch updates
+    needs: [lint, test]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Fails unless the commits are Dependabot's own. A group reports its largest bump.
+      - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        id: update
+      - if: >-
+          steps.update.outputs.update-type == 'version-update:semver-minor' ||
+          steps.update.outputs.update-type == 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: gh pr merge --merge --match-head-commit "$HEAD" "$PR"

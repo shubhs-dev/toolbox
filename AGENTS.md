@@ -39,7 +39,11 @@ neither. Never skip or disable a test to get green.
 
 - `requires-python` is the oldest Python still in support (3.11, EOL October 2027); uv installs
   its own newer Python, so raising the floor costs users nothing.
-- No Dependabot: bump `uv.lock` (`uv lock --upgrade`) and the Actions versions by hand when wanted.
+- Dependabot opens one grouped PR a month for each ecosystem (`uv`, `github-actions`) with its
+  minor and patch updates, after a 7-day cooldown; security updates come at once. CI's
+  `merge-dependabot` job merges a minor or patch PR once `lint` and `test` pass; major updates
+  wait for the owner. ⚠️ It merges with `GITHUB_TOKEN`, so no CI run starts on `main`: Ubuntu
+  and Python 3.11 first see the update at the next push.
 - ruff is a linter only. ⚠️ No `ruff format`: it would explode the paired argument layout
   (`"-o", template,` on one line) that keeps subprocess command lists readable. The rule set
   is correctness-focused (`E W F B I UP PLE`); add no complexity/style families without a reason.
